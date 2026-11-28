@@ -26,6 +26,9 @@ class NavgridMessage final : public control_loop::IMessage {
   // Reads the PathPlanner navgrid JSON format.
   static auto Load(const std::filesystem::path& path) -> NavgridMessage;
 
+  // Clears occupancy and the robot marker while preserving the grid geometry.
+  void Clear();
+
   // Marks the cell at the pose's field position. Ignores positions outside the grid.
   void SetBlocked(const frc::Pose2d& pose);
 

@@ -23,17 +23,17 @@ auto NavgridLidarNode::CreateCallback()
           context->GetMessage<lidar::L2LidarMessage>(l2_lidar_channel_);
       const auto& robot_pose_message =
           context->GetMessage<PoseMessage>(robot_pose_channel_);
-      streamer::NavgridMessage navgrid = navgrid_;
+      auto navgrid = std::make_shared<streamer::NavgridMessage>(navgrid_);
+      navgrid->Clear();
       for (const unilidar_sdk2::PointUnitree& point :
            lidar_message->cloud.points) {
-        if (point.z > 0.1 && point.z < 5) {
+        if (point.z > 0.1 && point.z < 0.2) {
           frc::Transform2d transform(
               {units::meter_t{point.x}, units::meter_t{point.y}}, {});
-          navgrid_.SetBlocked(robot_pose_message->pose.TransformBy(transform));
+          navgrid->SetBlocked(robot_pose_message->pose.TransformBy(transform));
         }
       }
-      context->SetMessage(output_channel_,
-                          std::make_shared<streamer::NavgridMessage>(navgrid_));
+      context->SetMessage(output_channel_, navgrid);
       for (const auto& callback : callbacks_) {
         callback(context);
       }

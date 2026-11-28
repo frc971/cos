@@ -1,5 +1,6 @@
 #include "streamer/navgrid_message.h"
 
+#include <algorithm>
 #include <fstream>
 #include <stdexcept>
 #include <utility>
@@ -15,6 +16,13 @@ NavgridMessage::NavgridMessage(double field_size_x, double field_size_y,
       field_size_y(field_size_y),
       node_size_meters(node_size_meters),
       navgrid(std::move(grid)) {}
+
+void NavgridMessage::Clear() {
+  for (auto& row : navgrid) {
+    std::fill(row.begin(), row.end(), false);
+  }
+  robot_cell.reset();
+}
 
 void NavgridMessage::SetBlocked(const frc::Pose2d& pose) {
   const double x = pose.X().value();

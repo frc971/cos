@@ -68,3 +68,15 @@ target_link_libraries(l2_lidar_example PRIVATE
   absl::flags_parse
   unilidar_sdk2
 )
+
+add_executable(navgrid_lidar_example navgrid_lidar_example.cc)
+target_link_libraries(navgrid_lidar_example PRIVATE
+  cos::control_loop
+  cos::l2_lidar_node
+  cos::navgrid_lidar_node
+  cos::navgrid_streamer_node
+  cos::stop
+  absl::flags
+  absl::flags_parse
+  absl::log_initialize
+)
