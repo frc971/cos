@@ -1,3 +1,11 @@
+add_library(cos.pathing_input_message INTERFACE)
+add_library(cos::pathing_input_message ALIAS cos.pathing_input_message)
+target_sources(cos.pathing_input_message INTERFACE FILE_SET HEADERS
+  BASE_DIRS ${PROJECT_SOURCE_DIR}/src
+  FILES pathing_input_message.h
+)
+target_link_libraries(cos.pathing_input_message INTERFACE cos::control_loop wpimath)
+
 add_library(cos.pathing_messages INTERFACE)
 add_library(cos::pathing_messages ALIAS cos.pathing_messages)
 target_sources(cos.pathing_messages INTERFACE FILE_SET HEADERS
@@ -66,5 +74,5 @@ target_sources(cos.pathing_setup
 target_link_libraries(cos.pathing_setup
   PUBLIC cos::dijkstra_spline_node cos::networktables_command_streamer_node
   PRIVATE cos::json_utils cos::navgrid_source_node cos::navgrid_streamer_node
-    cos::robot_pose_receiver_node
+    cos::pathing_input_message cos::robot_pose_receiver_node
 )

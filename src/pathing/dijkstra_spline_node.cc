@@ -9,8 +9,8 @@
 #include <stdexcept>
 #include <utility>
 
-#include "localization/pathing_input_message.h"
 #include "pathing/command_message.h"
+#include "pathing/pathing_input_message.h"
 #include "streamer/polyline_message.h"
 
 namespace pathing {
@@ -189,7 +189,7 @@ DijkstraSplineNode::DijkstraSplineNode(
       command_channel_(command_channel),
       settings_(settings),
       command_settings_(command_settings),
-      dependencies_{{input_channel_, typeid(localization::PathingInputMessage)},
+      dependencies_{{input_channel_, typeid(PathingInputMessage)},
                     {navgrid_channel_, typeid(streamer::NavgridMessage)}},
       publications_{{command_channel_, typeid(CommandMessage)}} {
   if (input_channel_.empty() || navgrid_channel_.empty() ||
@@ -444,14 +444,13 @@ auto DijkstraSplineNode::CreateCallback()
       }
       auto command = std::make_shared<CommandMessage>();
       const auto* input =
-          context->GetMessage<localization::PathingInputMessage>(input_channel_);
+          context->GetMessage<PathingInputMessage>(input_channel_);
       SplinePathMessage spline;
       if (input) {
         command->input_timestamps = CommandMessage::InputTimestamps{
             .pose_server_us = input->pose_server_us,
             .goal_server_us = input->goal_server_us};
-        if (input->status ==
-            localization::PathingInputMessage::Status::Available) {
+        if (input->status == PathingInputMessage::Status::Available) {
           if (planner_) {
             spline = Calculate(input->pose, input->goal, *planner_);
             CalculateCommand(input->pose, input->goal, *planner_, spline,

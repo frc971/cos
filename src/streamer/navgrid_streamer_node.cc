@@ -11,8 +11,8 @@
 #include <utility>
 
 #include "absl/log/log.h"
-#include "localization/pathing_input_message.h"
 #include "pathing/command_message.h"
+#include "pathing/pathing_input_message.h"
 #include "pathing/pose_message.h"
 #include "pathing/spline_path_message.h"
 
@@ -74,7 +74,7 @@ auto NavgridStreamerNode::CreateCallback()
       DrawNavgrid(new_image, *navgrid_);
     if (spline) {
       DrawGridRoute(new_image, *pathing_grid, *spline,
-                    context->GetMessage<localization::PathingInputMessage>(
+                    context->GetMessage<pathing::PathingInputMessage>(
                         pathing_inputs_->input));
     }
     for (const auto& dependency : dependencies_) {
@@ -163,7 +163,7 @@ void NavgridStreamerNode::AddPathingInputs(std::string_view navgrid_channel,
   dependencies_.emplace_back(spline_channel,
                              typeid(pathing::SplinePathMessage));
   dependencies_.emplace_back(input_channel,
-                             typeid(localization::PathingInputMessage));
+                             typeid(pathing::PathingInputMessage));
   dependencies_.emplace_back(pose_channel, typeid(pathing::PoseMessage));
   dependencies_.emplace_back(command_channel, typeid(pathing::CommandMessage));
 }
@@ -171,7 +171,7 @@ void NavgridStreamerNode::AddPathingInputs(std::string_view navgrid_channel,
 void NavgridStreamerNode::DrawGridRoute(
     cv::Mat& image, const NavgridMessage& grid,
     const pathing::SplinePathMessage& spline,
-    const localization::PathingInputMessage* input) {
+    const pathing::PathingInputMessage* input) {
   DrawNavgrid(image, grid);
   if (!std::isfinite(grid.node_size_meters) || grid.node_size_meters <= 0)
     return;

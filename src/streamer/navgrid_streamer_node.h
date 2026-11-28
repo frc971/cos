@@ -17,12 +17,9 @@
 #include "streamer/polyline_message.h"
 
 namespace pathing {
+class PathingInputMessage;
 class SplinePathMessage;
 }  // namespace pathing
-
-namespace localization {
-class PathingInputMessage;
-}  // namespace localization
 
 namespace streamer {
 
@@ -72,7 +69,7 @@ class NavgridStreamerNode final : public control_loop::INode {
 
   void DrawGridRoute(cv::Mat& image, const NavgridMessage& grid,
                      const pathing::SplinePathMessage& spline,
-                     const localization::PathingInputMessage* input);
+                     const pathing::PathingInputMessage* input);
   void DrawPathingVelocity(cv::Mat& image, const NavgridMessage& grid,
                            const control_loop::Context& context);
   void DrawNavgrid(cv::Mat& image, const NavgridMessage& navgrid_message);

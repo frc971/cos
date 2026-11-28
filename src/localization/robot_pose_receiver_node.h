@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstdint>
 #include <functional>
 #include <mutex>
 #include <string_view>
@@ -11,19 +12,36 @@
 #include <networktables/StructTopic.h>
 
 #include "control_loop/node.h"
-#include "localization/pathing_input_message.h"
 
 namespace localization {
 
-// Reads the robot pose and goal from NetworkTables for the pathing loop.
+// A pose sample and its NetworkTables timestamps, in microseconds.
+class RobotPoseMessage final : public control_loop::IMessage {
+ public:
+  RobotPoseMessage(frc::Pose2d pose, std::int64_t local_us,
+                   std::int64_t server_us, bool available)
+      : pose(pose),
+        local_us(local_us),
+        server_us(server_us),
+        available(available) {}
+
+  auto GetType() -> const std::type_info& override {
+    return typeid(RobotPoseMessage);
+  }
+  auto GetSize() -> size_t override { return sizeof(*this); }
+
+  frc::Pose2d pose;
+  std::int64_t local_us;
+  std::int64_t server_us;
+  bool available;
+};
+
+// Reads one pose topic from NetworkTables.
 class RobotPoseReceiverNode final : public control_loop::INode {
  public:
-  static constexpr char kPose[] = "pathing:pose";
-  static constexpr char kGoal[] = "pathing:goal";
-  static constexpr char kInput[] = "pathing:input";
-
   RobotPoseReceiverNode(nt::NetworkTableInstance instance,
-                        std::string_view pose_topic, std::string_view goal_topic,
+                        std::string_view pose_topic,
+                        std::string_view output_channel,
                         std::chrono::milliseconds period);
 
   auto CreateCallback()
@@ -40,7 +58,6 @@ class RobotPoseReceiverNode final : public control_loop::INode {
   std::vector<std::function<void(const control_loop::Context&)>> callbacks_;
   std::mutex mutex_;
   nt::StructSubscriber<frc::Pose2d> pose_;
-  nt::StructSubscriber<frc::Pose2d> goal_;
 };
 
 }  // namespace localization

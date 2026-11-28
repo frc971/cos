@@ -7,7 +7,7 @@
 
 #include "control_loop/message.h"
 
-namespace localization {
+namespace pathing {
 
 class PathingInputMessage final : public control_loop::IMessage {
  public:
@@ -26,4 +26,4 @@ class PathingInputMessage final : public control_loop::IMessage {
   std::int64_t goal_server_us = 0;
 };
 
-}  // namespace localization
+}  // namespace pathing
