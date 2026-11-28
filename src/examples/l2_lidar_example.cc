@@ -29,14 +29,26 @@ int main(int argc, char** argv) {
 
   LidarImuData imu;
   PointCloudUnitree cloud;
+  double vx = 0, vy = 0;
+  double prev_timestamp = 0;
   while (true) {
-    switch (reader->runParse()) {
+    switch (const int status = reader->runParse()) {
       case LIDAR_IMU_DATA_PACKET_TYPE:
         if (reader->getImuData(imu)) {
           std::cout << "IMU seq=" << imu.info.seq << " acceleration=("
                     << imu.linear_acceleration[0] << ", "
                     << imu.linear_acceleration[1] << ", "
-                    << imu.linear_acceleration[2] << ')' << std::endl;
+                    << imu.linear_acceleration[2] << ')' << '\n';
+          if (prev_timestamp != 0) {
+            double curr_timestamp =
+                imu.info.stamp.sec + imu.info.stamp.nsec * 1e-9;
+            double duration = curr_timestamp - prev_timestamp;
+            vx += duration * imu.linear_acceleration[0];
+            vy += duration * imu.linear_acceleration[1];
+            std::cout << "vx: " << vx << " vy: " << vy
+                      << " duration: " << duration << "\n";
+          }
+          prev_timestamp = imu.info.stamp.sec + imu.info.stamp.nsec * 1e-9;
         }
         break;
       case LIDAR_POINT_DATA_PACKET_TYPE:
@@ -45,10 +57,11 @@ int main(int argc, char** argv) {
           std::cout << "Cloud id=" << cloud.id
                     << " points=" << cloud.points.size() << " first xyz=("
                     << point.x << ", " << point.y << ", " << point.z << ')'
-                    << std::endl;
+                    << '\n';
         }
         break;
       default:
+        std::cout << "Break: " << status << "\n";
         break;
     }
   }
