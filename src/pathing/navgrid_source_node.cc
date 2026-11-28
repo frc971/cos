@@ -7,7 +7,7 @@ NavgridSourceNode::NavgridSourceNode(const streamer::NavgridMessage& navgrid)
 
 auto NavgridSourceNode::CreateCallback()
     -> std::function<void(const control_loop::Context&)> {
-  return [this](const control_loop::Context& context) {
+  return [this](const control_loop::Context& context) -> void {
     context->SetMessage(kNavgrid, navgrid_);
     for (const auto& callback : callbacks_)
       callback(context);

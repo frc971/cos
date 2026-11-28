@@ -16,6 +16,25 @@ NavgridMessage::NavgridMessage(double field_size_x, double field_size_y,
       node_size_meters(node_size_meters),
       navgrid(std::move(grid)) {}
 
+void NavgridMessage::SetBlocked(const frc::Pose2d& pose) {
+  const double x = pose.X().value();
+  const double y = pose.Y().value();
+  if (!(x >= 0 && x < field_size_x && y >= 0 && y < field_size_y &&
+        node_size_meters > 0)) {
+    return;
+  }
+
+  const double row = y / node_size_meters;
+  const double column = x / node_size_meters;
+  if (row >= navgrid.size()) {
+    return;
+  }
+  auto& cells = navgrid[static_cast<std::size_t>(row)];
+  if (column < cells.size()) {
+    cells[static_cast<std::size_t>(column)] = true;
+  }
+}
+
 auto NavgridMessage::Load(const std::filesystem::path& path) -> NavgridMessage {
   std::ifstream file(path);
   if (!file.is_open()) {

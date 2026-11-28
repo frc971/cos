@@ -9,12 +9,12 @@ namespace pathing {
 // A field-relative pose used on either the measured-pose or goal channel.
 class PoseMessage final : public control_loop::IMessage {
  public:
-  explicit PoseMessage(frc::Pose2d pose) : goal_position(pose) {}
+  explicit PoseMessage(frc::Pose2d pose) : pose(pose) {}
   auto GetType() -> const std::type_info& override {
     return typeid(PoseMessage);
   }
   auto GetSize() -> size_t override { return sizeof(*this); }
-  frc::Pose2d goal_position;
+  frc::Pose2d pose;
 };
 
 }  // namespace pathing

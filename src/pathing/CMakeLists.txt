@@ -43,6 +43,18 @@ target_link_libraries(cos.navgrid_source_node PUBLIC
   cos::control_loop cos::navgrid_message
 )
 
+add_library(cos.navgrid_lidar_node)
+add_library(cos::navgrid_lidar_node ALIAS cos.navgrid_lidar_node)
+target_sources(cos.navgrid_lidar_node
+  PRIVATE navgrid_lidar_node.cc
+  PUBLIC FILE_SET HEADERS
+    BASE_DIRS ${PROJECT_SOURCE_DIR}/src
+    FILES navgrid_lidar_node.h
+)
+target_link_libraries(cos.navgrid_lidar_node PUBLIC
+  cos::control_loop cos::l2_lidar_node cos::navgrid_message
+)
+
 add_library(cos.pathing_setup)
 add_library(cos::pathing_setup ALIAS cos.pathing_setup)
 target_sources(cos.pathing_setup

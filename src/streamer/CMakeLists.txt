@@ -6,7 +6,7 @@ target_sources(cos.navgrid_message
     FILES navgrid_message.h
 )
 target_link_libraries(cos.navgrid_message
-  PUBLIC cos::control_loop opencv_core
+  PUBLIC cos::control_loop opencv_core wpimath
   PRIVATE nlohmann_json::nlohmann_json
 )
 

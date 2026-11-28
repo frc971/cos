@@ -1,19 +1,19 @@
 #include "streamer/navgrid_streamer_node.h"
 
+#include <turbojpeg.h>
+#include <algorithm>
 #include <cmath>
 #include <memory>
-#include <ranges>
-#include <algorithm>
-#include <stdexcept>
-#include <utility>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
-#include <turbojpeg.h>
+#include <ranges>
+#include <stdexcept>
+#include <utility>
 
 #include "absl/log/log.h"
 #include "localization/pathing_input_message.h"
-#include "pathing/pose_message.h"
 #include "pathing/command_message.h"
+#include "pathing/pose_message.h"
 #include "pathing/spline_path_message.h"
 
 namespace streamer {
@@ -61,7 +61,8 @@ auto NavgridStreamerNode::CreateCallback()
       last_context_id_ = context->id;
       if (now < next_frame_)
         return;
-      pathing_grid = context->GetMessage<NavgridMessage>(pathing_inputs_->navgrid);
+      pathing_grid =
+          context->GetMessage<NavgridMessage>(pathing_inputs_->navgrid);
       spline = context->GetMessage<pathing::SplinePathMessage>(
           pathing_inputs_->spline);
       if (!pathing_grid || !spline)
@@ -84,7 +85,8 @@ auto NavgridStreamerNode::CreateCallback()
         if (const auto* grid = context->GetMessage<NavgridMessage>(channel))
           DrawNavgrid(new_image, *grid);
       } else if (dependency.GetTypes().contains(typeid(PolylineMessage))) {
-        if (const auto* polyline = context->GetMessage<PolylineMessage>(channel))
+        if (const auto* polyline =
+                context->GetMessage<PolylineMessage>(channel))
           DrawPolyline(new_image, *polyline);
       }
     }
@@ -98,15 +100,16 @@ auto NavgridStreamerNode::CreateCallback()
     // TurboJPEG exposes tj* entry points and keeps its JPEG implementation
     // private, so hardware decoding and software encoding can coexist.
     const std::unique_ptr<void, decltype(&tjDestroy)> encoder(tjInitCompress(),
-                                                           tjDestroy);
+                                                              tjDestroy);
     unsigned char* data = nullptr;
     unsigned long size = 0;
-    const int result = encoder
-        ? tjCompress2(encoder.get(), new_image.data, new_image.cols,
-                      static_cast<int>(new_image.step), new_image.rows,
-                      TJPF_BGR, &data, &size, TJSAMP_420, 95, 0)
-        : -1;
-    const std::unique_ptr<unsigned char, decltype(&tjFree)> encoded(data, tjFree);
+    const int result =
+        encoder ? tjCompress2(encoder.get(), new_image.data, new_image.cols,
+                              static_cast<int>(new_image.step), new_image.rows,
+                              TJPF_BGR, &data, &size, TJSAMP_420, 95, 0)
+                : -1;
+    const std::unique_ptr<unsigned char, decltype(&tjFree)> encoded(data,
+                                                                    tjFree);
     if (result != 0) {
       LOG(WARNING) << "Failed to encode";
     } else {
@@ -145,18 +148,20 @@ void NavgridStreamerNode::AddPolyline(std::string_view input_path) {
   dependencies_.emplace_back(input_path, typeid(PolylineMessage));
 }
 
-void NavgridStreamerNode::AddPathingInputs(
-    std::string_view navgrid_channel, std::string_view spline_channel,
-    std::string_view input_channel,
-    std::string_view pose_channel, std::string_view command_channel) {
+void NavgridStreamerNode::AddPathingInputs(std::string_view navgrid_channel,
+                                           std::string_view spline_channel,
+                                           std::string_view input_channel,
+                                           std::string_view pose_channel,
+                                           std::string_view command_channel) {
   if (pathing_inputs_)
     throw std::logic_error("Pathing inputs are already configured");
-  pathing_inputs_.emplace(PathingInputs{
-      std::string(navgrid_channel), std::string(spline_channel),
-      std::string(input_channel),
-      std::string(pose_channel), std::string(command_channel)});
+  pathing_inputs_.emplace(
+      PathingInputs{std::string(navgrid_channel), std::string(spline_channel),
+                    std::string(input_channel), std::string(pose_channel),
+                    std::string(command_channel)});
   dependencies_.emplace_back(navgrid_channel, typeid(NavgridMessage));
-  dependencies_.emplace_back(spline_channel, typeid(pathing::SplinePathMessage));
+  dependencies_.emplace_back(spline_channel,
+                             typeid(pathing::SplinePathMessage));
   dependencies_.emplace_back(input_channel,
                              typeid(localization::PathingInputMessage));
   dependencies_.emplace_back(pose_channel, typeid(pathing::PoseMessage));
@@ -178,8 +183,8 @@ void NavgridStreamerNode::DrawGridRoute(
     std::ranges::fill(row, false);
 
   const auto cell_for = [&](cv::Point2d point) -> std::optional<cv::Point> {
-    if (!(point.x >= 0 && point.x < grid.field_size_x &&
-          point.y >= 0 && point.y < grid.field_size_y))
+    if (!(point.x >= 0 && point.x < grid.field_size_x && point.y >= 0 &&
+          point.y < grid.field_size_y))
       return std::nullopt;
     const double col = point.x / grid.node_size_meters;
     const double row = point.y / grid.node_size_meters;
@@ -194,7 +199,8 @@ void NavgridStreamerNode::DrawGridRoute(
       route.navgrid[cell->y][cell->x] = true;
   }
   if (input && input->pose_local_us != 0)
-    route.robot_cell = cell_for({input->pose.X().value(), input->pose.Y().value()});
+    route.robot_cell =
+        cell_for({input->pose.X().value(), input->pose.Y().value()});
   DrawNavgrid(image, route);
 }
 
@@ -214,8 +220,7 @@ void NavgridStreamerNode::DrawPathingVelocity(
   velocity.field_size_y = grid.field_size_y;
   velocity.g = velocity.b = 255;
   velocity.arrow_head = true;
-  const cv::Point2d origin(pose->goal_position.X().value(),
-                           pose->goal_position.Y().value());
+  const cv::Point2d origin(pose->pose.X().value(), pose->pose.Y().value());
   // The arrow spans one second of requested field-relative translation.
   velocity.points = {origin, origin + cv::Point2d(command->vx, command->vy)};
   DrawPolyline(image, velocity);
@@ -277,8 +282,7 @@ void NavgridStreamerNode::DrawNavgrid(cv::Mat& image,
   if (!std::isfinite(navgrid_message.field_size_x) ||
       !std::isfinite(navgrid_message.field_size_y) ||
       !std::isfinite(navgrid_message.node_size_meters) ||
-      navgrid_message.field_size_x <= 0 ||
-      navgrid_message.field_size_y <= 0 ||
+      navgrid_message.field_size_x <= 0 || navgrid_message.field_size_y <= 0 ||
       navgrid_message.node_size_meters <= 0) {
     LOG(WARNING) << "Invalid navgrid dimensions";
     return;
@@ -297,17 +301,16 @@ void NavgridStreamerNode::DrawNavgrid(cv::Mat& image,
       const cv::Point bottom_right(cvRound((x + 1) * cell_width) - 1,
                                    image.rows - cvRound(y * cell_height) - 1);
       if (row[x]) {
-        cv::rectangle(image, top_left, bottom_right,
-                      cv::Scalar(navgrid_message.b, navgrid_message.g,
-                                 navgrid_message.r),
-                      cv::FILLED);
+        cv::rectangle(
+            image, top_left, bottom_right,
+            cv::Scalar(navgrid_message.b, navgrid_message.g, navgrid_message.r),
+            cv::FILLED);
       }
       cv::rectangle(image, top_left, bottom_right, cv::Scalar(128, 128, 128),
                     1);
       if (navgrid_message.robot_cell ==
           cv::Point(static_cast<int>(x), static_cast<int>(y))) {
-        robot_cell_bounds =
-            cv::Rect(top_left, bottom_right + cv::Point(1, 1));
+        robot_cell_bounds = cv::Rect(top_left, bottom_right + cv::Point(1, 1));
       }
     }
   }

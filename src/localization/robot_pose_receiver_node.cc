@@ -8,9 +8,10 @@
 namespace localization {
 using pathing::PoseMessage;
 
-RobotPoseReceiverNode::RobotPoseReceiverNode(
-    nt::NetworkTableInstance instance, std::string_view pose_topic,
-    std::string_view goal_topic, std::chrono::milliseconds period)
+RobotPoseReceiverNode::RobotPoseReceiverNode(nt::NetworkTableInstance instance,
+                                             std::string_view pose_topic,
+                                             std::string_view goal_topic,
+                                             std::chrono::milliseconds period)
     : publications_{{kPose, typeid(PoseMessage)},
                     {kGoal, typeid(PoseMessage)},
                     {kInput, typeid(PathingInputMessage)}},
@@ -27,7 +28,7 @@ RobotPoseReceiverNode::RobotPoseReceiverNode(
 
 auto RobotPoseReceiverNode::CreateCallback()
     -> std::function<void(const control_loop::Context&)> {
-  return [this](const control_loop::Context& context) {
+  return [this](const control_loop::Context& context) -> void {
     {
       std::scoped_lock lock(mutex_);
       if (context->Exists(kInput))

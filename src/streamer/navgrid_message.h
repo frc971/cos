@@ -5,6 +5,7 @@
 #include <optional>
 #include <vector>
 
+#include <frc/geometry/Pose2d.h>
 #include <opencv2/core/types.hpp>
 
 #include "control_loop/message.h"
@@ -17,9 +18,16 @@ class NavgridMessage final : public control_loop::IMessage {
  public:
   NavgridMessage(double field_size_x, double field_size_y,
                  double node_size_meters, std::vector<std::vector<bool>> grid);
+  NavgridMessage(const NavgridMessage&) = default;
+  NavgridMessage(NavgridMessage&&) = default;
+  auto operator=(const NavgridMessage&) -> NavgridMessage& = default;
+  auto operator=(NavgridMessage&&) -> NavgridMessage& = default;
 
   // Reads the PathPlanner navgrid JSON format.
   static auto Load(const std::filesystem::path& path) -> NavgridMessage;
+
+  // Marks the cell at the pose's field position. Ignores positions outside the grid.
+  void SetBlocked(const frc::Pose2d& pose);
 
   auto GetType() -> const std::type_info& override {
     return typeid(NavgridMessage);
