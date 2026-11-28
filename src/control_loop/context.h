@@ -35,6 +35,18 @@ struct ContextInternal {
     return messages_.contains(path);
   }
 
+  // A published nullptr counts as ready.
+  auto IsReady(const std::vector<MessageDescriptor>& dependencies) const
+      -> bool {
+    std::scoped_lock lock(messages_mutex_);
+    for (const auto& dependency : dependencies) {
+      if (!messages_.contains(dependency.GetChannel())) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   template <typename T>
   auto GetMessage(std::string_view path) const -> T* {
     std::scoped_lock lock(messages_mutex_);
