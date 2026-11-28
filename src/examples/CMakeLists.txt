@@ -64,5 +64,7 @@ target_sources(l2_lidar_example PRIVATE
   l2_lidar_example.cc
 )
 target_link_libraries(l2_lidar_example PRIVATE
+  absl::flags
+  absl::flags_parse
   unilidar_sdk2
 )

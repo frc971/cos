@@ -3,19 +3,26 @@
 ***********************************************************************/
 
 #include <iostream>
+#include <string>
 
+#include "absl/flags/flag.h"
+#include "absl/flags/parse.h"
 #include "unitree_lidar_sdk.h"
 
-int main() {
-  constexpr char kLidarIp[] = "192.168.199.110";
-  constexpr char kLocalIp[] = "192.168.199.135";
+ABSL_FLAG(std::string, lidar_ip, "192.168.199.110", "LiDAR IPv4 address");
+ABSL_FLAG(std::string, local_ip, "192.168.199.135", "Host IPv4 bind address");
+
+int main(int argc, char** argv) {
+  absl::ParseCommandLine(argc, argv);
+  const std::string lidar_ip = absl::GetFlag(FLAGS_lidar_ip);
+  const std::string local_ip = absl::GetFlag(FLAGS_local_ip);
   constexpr unsigned short kLidarPort = 6101;
   constexpr unsigned short kLocalPort = 6201;
 
   using namespace unilidar_sdk2;
   UnitreeLidarReader* reader = createUnitreeLidarReader();
-  if (reader->initializeUDP(kLidarPort, kLidarIp, kLocalPort, kLocalIp)) {
-    std::cerr << "Failed to initialize LiDAR UDP on " << kLocalIp << ':'
+  if (reader->initializeUDP(kLidarPort, lidar_ip, kLocalPort, local_ip)) {
+    std::cerr << "Failed to initialize LiDAR UDP on " << local_ip << ':'
               << kLocalPort << '\n';
     return 1;
   }
