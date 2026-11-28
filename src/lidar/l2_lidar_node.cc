@@ -71,7 +71,10 @@ void L2LidarNode::RegisterCallback(
 }
 
 L2LidarNode::~L2LidarNode() {
-  thread_.join();
+  if (thread_.joinable()) {
+    thread_.request_stop();
+    thread_.join();
+  }
   reader_->closeUDP();
 };
 }  // namespace lidar
