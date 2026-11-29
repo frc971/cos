@@ -7,8 +7,7 @@
 #include <thread>
 
 #include "control_loop/rio_clock.h"
-#include "networktables/NetworkTableInstance.h"
-#include "wpi/timestamp.h"
+#include "wpi/nt/NetworkTableInstance.hpp"
 
 auto main(int argc, char** argv) -> int {
   using control_loop::RioClock;
@@ -27,15 +26,15 @@ auto main(int argc, char** argv) -> int {
   RioClock::DisableSimulation();
 
   constexpr unsigned int kPort = 5810;
-  auto server = nt::NetworkTableInstance::Create();
-  auto client = nt::NetworkTableInstance::GetDefault();
+  auto server = wpi::nt::NetworkTableInstance::Create();
+  auto client = wpi::nt::NetworkTableInstance::GetDefault();
   // Pass a roboRIO hostname/address to also verify conversion between epochs.
   if (argc == 1) {
     server.StartServer("/tmp/timestamp_test.json", "127.0.0.1",
-                       nt::NetworkTableInstance::kDefaultPort3, kPort);
+                       "", kPort);
   }
   client.SetServer(argc > 1 ? argv[1] : "127.0.0.1", kPort);
-  client.StartClient4("timestamp_test");
+  client.StartClient("timestamp_test");
 
   std::optional<int64_t> offset;
   for (int i = 0; i < 500 && !offset; ++i) {
@@ -48,15 +47,15 @@ auto main(int argc, char** argv) -> int {
     return 1;
   }
 
-  const int64_t client_time = wpi::Now();
+  const int64_t client_time = wpi::nt::Now();
   const int64_t server_time_estimate = client_time + *offset;
   const double rio_time = RioClock::GetTime();
   const double error =
-      std::abs(rio_time * 1'000'000.0 - server_time_estimate);
-  std::cout << "offset_us=" << *offset << '\n'
-            << "server_time_estimate_us=" << server_time_estimate << '\n'
+      std::abs(rio_time * 1'000'000'000.0 - server_time_estimate);
+  std::cout << "offset_ns=" << *offset << '\n'
+            << "server_time_estimate_ns=" << server_time_estimate << '\n'
             << "rio_clock_seconds=" << rio_time << '\n'
-            << "error_us=" << error << '\n';
+            << "error_ns=" << error << '\n';
 
   client.StopClient();
   const bool disconnected_time_invalid = std::isnan(RioClock::GetTime());
@@ -64,10 +63,10 @@ auto main(int argc, char** argv) -> int {
     std::cerr << "Disconnected RioClock must not return a timestamp\n";
   }
   server.StopServer();
-  nt::NetworkTableInstance::Destroy(server);
+  wpi::nt::NetworkTableInstance::Destroy(server);
 
   // RioClock must agree with the synchronized server clock within one millisecond.
-  return std::isfinite(rio_time) && error <= 1'000 && disconnected_time_invalid
+  return std::isfinite(rio_time) && error <= 1'000'000 && disconnected_time_invalid
              ? 0
              : 1;
 }

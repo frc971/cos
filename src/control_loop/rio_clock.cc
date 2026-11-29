@@ -1,11 +1,9 @@
 #include "control_loop/rio_clock.h"
 #include "absl/log/log.h"
 
-#include <cstdint>
 #include <limits>
 
-#include "networktables/NetworkTableInstance.h"
-#include "wpi/timestamp.h"
+#include "wpi/nt/NetworkTableInstance.hpp"
 
 namespace control_loop {
 std::atomic<bool> RioClock::simulation_{false};
@@ -34,15 +32,13 @@ auto RioClock::GetTime() -> double {
     return std::chrono::duration<double>(time).count();
   } else {
     const auto offset =
-        nt::NetworkTableInstance::GetDefault().GetServerTimeOffset();
+        wpi::nt::NetworkTableInstance::GetDefault().GetServerTimeOffset();
     if (!offset) {
       return std::numeric_limits<double>::quiet_NaN();
     }
-    // Both values are microseconds. The offset is signed and can be negative
-    // when translating the Orin's Unix epoch to the roboRIO's FPGA epoch.
-    const auto server_time = static_cast<int64_t>(wpi::Now()) + *offset;
-    const double tmp = static_cast<double>(server_time) / 1'000'000.0;
-    return tmp;
+    const auto server_time = wpi::nt::Now() + *offset;
+    return std::chrono::duration<double>(std::chrono::nanoseconds{server_time})
+        .count();
   }
 }
 

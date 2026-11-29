@@ -13,7 +13,7 @@ SquareSolverNode::SquareSolverNode(std::string_view input_channel,
                                    std::string_view output_channel,
                                    const camera::Intrinsics& intrinsics,
                                    const camera::Extrinsics& extrinsics,
-                                   frc::AprilTagFieldLayout layout,
+                                   wpi::fields::Field layout,
                                    std::vector<cv::Point3d> tag_corners)
     : input_channel_(input_channel),
       output_channel_(output_channel),

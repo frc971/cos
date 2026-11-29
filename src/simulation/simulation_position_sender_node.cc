@@ -8,7 +8,7 @@
 
 namespace {
 
-auto GetPoseString(const frc::Pose3d& pose, double timestamp = 0)
+auto GetPoseString(const wpi::math::Pose3d& pose, double timestamp = 0)
     -> std::string {
   nlohmann::json json = {{"position",
                           {{"x", pose.X().value()},

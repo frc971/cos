@@ -1,9 +1,9 @@
 #pragma once
 
-#include <frc/geometry/Pose2d.h>
-#include <frc/geometry/Pose3d.h>
-#include <networktables/DoubleArrayTopic.h>
-#include <networktables/StructTopic.h>
+#include <wpi/math/geometry/Pose2d.hpp>
+#include <wpi/math/geometry/Pose3d.hpp>
+#include <wpi/nt/DoubleArrayTopic.hpp>
+#include <wpi/nt/StructTopic.hpp>
 #include "camera/uvc_camera_node.h"
 #include "control_loop/node.h"
 
@@ -30,10 +30,10 @@ class PositionEstimateRioStreamerNode final : public control_loop::INode {
  private:
   std::string input_path_;
   std::string networktable_path_;
-  nt::NetworkTableInstance instance_;
-  nt::DoubleArrayPublisher position_estimate_publisher_;
-  nt::StructPublisher<frc::Pose2d> pose2d_publisher_;
-  nt::StructPublisher<frc::Pose3d> pose3d_publisher_;
+  wpi::nt::NetworkTableInstance instance_;
+  wpi::nt::DoubleArrayPublisher position_estimate_publisher_;
+  wpi::nt::StructPublisher<wpi::math::Pose2d> pose2d_publisher_;
+  wpi::nt::StructPublisher<wpi::math::Pose3d> pose3d_publisher_;
   std::vector<control_loop::MessageDescriptor> dependencies_;
   std::vector<control_loop::MessageDescriptor> publications_;
   std::vector<std::function<void(const control_loop::Context&)>> callbacks_;

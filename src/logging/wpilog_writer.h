@@ -21,8 +21,8 @@ class WPILogWriter {
   // JPEG capture time. Contexts without valid images fall back to NT time.
   WPILogWriter(std::string_view filename,
                const std::vector<control_loop::MessageDescriptor>& publications,
-               const nt::NetworkTableInstance& instance =
-                   nt::NetworkTableInstance::GetDefault());
+               const wpi::nt::NetworkTableInstance& instance =
+                   wpi::nt::NetworkTableInstance::GetDefault());
   ~WPILogWriter() = default;
 
   WPILogWriter(const WPILogWriter&) = delete;

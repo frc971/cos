@@ -29,7 +29,7 @@ auto LogPath() -> std::filesystem::path {
 }
 
 struct Pose2dSample {
-  frc::Pose2d pose;
+  wpi::math::Pose2d pose;
   LOG_FIELDS(Pose2dSample, pose)
 };
 

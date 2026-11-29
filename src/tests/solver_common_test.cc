@@ -3,18 +3,18 @@
 #include <numbers>
 #include <limits>
 
-#include <frc/geometry/Pose3d.h>
-#include <frc/geometry/Rotation3d.h>
+#include <wpi/math/geometry/Pose3d.hpp>
+#include <wpi/math/geometry/Rotation3d.hpp>
 #include <gtest/gtest.h>
 
 namespace {
 
 auto Pose(double x, double y, double z, double roll = 0.0,
-          double pitch = 0.0, double yaw = 0.0) -> frc::Pose3d {
-  return frc::Pose3d{
-      units::meter_t{x}, units::meter_t{y}, units::meter_t{z},
-      frc::Rotation3d{units::radian_t{roll}, units::radian_t{pitch},
-                      units::radian_t{yaw}}};
+          double pitch = 0.0, double yaw = 0.0) -> wpi::math::Pose3d {
+  return wpi::math::Pose3d{
+      wpi::units::meter_t{x}, wpi::units::meter_t{y}, wpi::units::meter_t{z},
+      wpi::math::Rotation3d{wpi::units::radian_t{roll}, wpi::units::radian_t{pitch},
+                      wpi::units::radian_t{yaw}}};
 }
 
 TEST(SolverCommonTest, AcceptsGroundRobotPose) {

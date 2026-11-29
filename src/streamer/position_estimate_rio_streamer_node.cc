@@ -4,7 +4,7 @@
 #include "absl/log/log.h"
 
 namespace {
-constexpr nt::PubSubOptions publish_options = {.pollStorage = 200,
+constexpr wpi::nt::PubSubOptions publish_options = {.pollStorage = 200,
                                                .sendAll = true,
                                                .keepDuplicates = true};
 }
@@ -14,19 +14,19 @@ PositionEstimateRioStreamerNode::PositionEstimateRioStreamerNode(
     std::string_view input_path, std::string_view networktable_path)
     : input_path_(input_path),
       networktable_path_(networktable_path),
-      instance_(nt::NetworkTableInstance::GetDefault()),
+      instance_(wpi::nt::NetworkTableInstance::GetDefault()),
       dependencies_(
           {{input_path_, typeid(localization::PositionEstimateMessage)}}),
       publications_() {
-  std::shared_ptr<nt::NetworkTable> table =
+  std::shared_ptr<wpi::nt::NetworkTable> table =
       instance_.GetTable(networktable_path_);
 
-  nt::DoubleArrayTopic position_estimate_topic =
+  wpi::nt::DoubleArrayTopic position_estimate_topic =
       table->GetDoubleArrayTopic("PositionEstimate");
-  nt::StructTopic<frc::Pose2d> pose2d_topic =
-      table->GetStructTopic<frc::Pose2d>("Pose2d");
-  nt::StructTopic<frc::Pose3d> pose3d_topic =
-      table->GetStructTopic<frc::Pose3d>("Pose3d");
+  wpi::nt::StructTopic<wpi::math::Pose2d> pose2d_topic =
+      table->GetStructTopic<wpi::math::Pose2d>("Pose2d");
+  wpi::nt::StructTopic<wpi::math::Pose3d> pose3d_topic =
+      table->GetStructTopic<wpi::math::Pose3d>("Pose3d");
 
   position_estimate_publisher_ =
       position_estimate_topic.Publish(publish_options);

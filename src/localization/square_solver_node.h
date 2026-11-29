@@ -4,8 +4,8 @@
 #include <string>
 #include <vector>
 
-#include <frc/apriltag/AprilTagFieldLayout.h>
-#include <frc/geometry/Pose3d.h>
+#include <wpi/fields/Field.hpp>
+#include <wpi/math/geometry/Pose3d.hpp>
 #include <opencv2/core/mat.hpp>
 
 #include "camera/camera_config.h"
@@ -20,7 +20,7 @@ class SquareSolverNode final : public control_loop::INode {
                    std::string_view output_channel,
                    const camera::Intrinsics& intrinsics,
                    const camera::Extrinsics& extrinsics,
-                   frc::AprilTagFieldLayout layout = kApriltagLayout,
+                   wpi::fields::Field layout = kApriltagLayout,
                    std::vector<cv::Point3d> tag_corners = kApriltagCorners);
 
   void RegisterCallback(const std::function<void(const control_loop::Context&)>&
@@ -42,7 +42,7 @@ class SquareSolverNode final : public control_loop::INode {
 
   std::string input_channel_;
   std::string output_channel_;
-  frc::AprilTagFieldLayout layout_;
+  wpi::fields::Field layout_;
   std::vector<cv::Point3d> tag_corners_;
   cv::Matx33d camera_matrix_;
   cv::Vec<double, 5> distortion_coefficients_;

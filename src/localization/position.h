@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 
-#include <frc/geometry/Pose3d.h>
+#include <wpi/math/geometry/Pose3d.hpp>
 
 #include "control_loop/message.h"
 #include "logging/log_registration.h"
@@ -15,7 +15,7 @@ namespace localization {
 struct PositionEstimateMessage final : public control_loop::IMessage {
   std::vector<int> tag_ids;
   int num_tags = 0;
-  frc::Pose3d pose;
+  wpi::math::Pose3d pose;
   std::vector<double> distances;
   double variance = 0.0;
   // Mean camera capture time in seconds on the RIO clock (zero if unavailable).

@@ -5,8 +5,8 @@
 #include <limits>
 #include <utility>
 
-#include <frc/geometry/Quaternion.h>
-#include <frc/geometry/Rotation3d.h>
+#include <wpi/math/geometry/Quaternion.hpp>
+#include <wpi/math/geometry/Rotation3d.hpp>
 
 #include "absl/log/log.h"
 #include "camera/jpeg_buffer.h"
@@ -53,7 +53,7 @@ namespace localization {
 using std::weak_ptr;
 
 UnambiguousSolverNode::UnambiguousSolverNode(std::string_view output_channel,
-                                             frc::AprilTagFieldLayout layout)
+                                             wpi::fields::Field layout)
     : output_channel_(output_channel),
       layout_(std::move(layout)),
       publications_({control_loop::MessageDescriptor::Publication<
@@ -143,10 +143,10 @@ void UnambiguousSolverNode::SetRejectFarTags(bool reject_far_tags) {
   }
 }
 
-auto UnambiguousSolverNode::Cost(const frc::Pose3d& a, const frc::Pose3d& b)
+auto UnambiguousSolverNode::Cost(const wpi::math::Pose3d& a, const wpi::math::Pose3d& b)
     -> double {
   const double translation = a.Translation().Distance(b.Translation()).value();
-  const frc::Rotation3d delta = a.Rotation().RelativeTo(b.Rotation());
+  const wpi::math::Rotation3d delta = a.Rotation().RelativeTo(b.Rotation());
   constexpr double kRotationWeight = 0.1;
   return translation + kRotationWeight * delta.Angle().value();
 }
@@ -166,9 +166,9 @@ auto UnambiguousSolverNode::ComputeCost(
 }
 
 auto UnambiguousSolverNode::WeightedAveragePose(
-    const std::vector<solver_estimate_t>& solutions) -> frc::Pose3d {
+    const std::vector<solver_estimate_t>& solutions) -> wpi::math::Pose3d {
   if (solutions.empty()) {
-    return frc::Pose3d{};
+    return wpi::math::Pose3d{};
   }
   if (solutions.size() == 1) {
     return solutions.front().pose;
@@ -209,8 +209,8 @@ auto UnambiguousSolverNode::WeightedAveragePose(
   qy /= norm;
   qz /= norm;
 
-  return frc::Pose3d{units::meter_t{x}, units::meter_t{y}, units::meter_t{z},
-                     frc::Rotation3d{frc::Quaternion{qw, qx, qy, qz}}};
+  return wpi::math::Pose3d{wpi::units::meter_t{x}, wpi::units::meter_t{y}, wpi::units::meter_t{z},
+                     wpi::math::Rotation3d{wpi::math::Quaternion{qw, qx, qy, qz}}};
 }
 
 auto UnambiguousSolverNode::SearchSolutions(
