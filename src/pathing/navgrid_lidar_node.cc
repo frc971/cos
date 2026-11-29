@@ -19,18 +19,25 @@ auto NavgridLidarNode::CreateCallback()
     -> std::function<void(const control_loop::Context&)> {
   return [this](const control_loop::Context& context) -> void {
     if (context->IsReady(dependencies_)) {
-      const auto& lidar_message =
-          context->GetMessage<lidar::L2LidarMessage>(l2_lidar_channel_);
       const auto& robot_pose_message =
           context->GetMessage<PoseMessage>(robot_pose_channel_);
+      scans_.push_back({
+          .cloud = context->GetSharedMessage<lidar::L2LidarMessage>(
+              l2_lidar_channel_),
+          .robot_pose = robot_pose_message->pose,
+      });
       auto navgrid = std::make_shared<streamer::NavgridMessage>(navgrid_);
+      if (scans_.size() > 5) {
+        scans_.pop_front();
+      }
       navgrid->Clear();
-      for (const unilidar_sdk2::PointUnitree& point :
-           lidar_message->cloud.points) {
-        if (point.z > 0.1 && point.z < 0.2) {
-          frc::Transform2d transform(
-              {units::meter_t{point.x}, units::meter_t{point.y}}, {});
-          navgrid->SetBlocked(robot_pose_message->pose.TransformBy(transform));
+      for (const auto& [cloud, robot_pose] : scans_) {
+        for (const unilidar_sdk2::PointUnitree& point : cloud->cloud.points) {
+          if (point.z > 0.1 && point.z < 0.2) {
+            frc::Transform2d transform(
+                {units::meter_t{point.x}, units::meter_t{point.y}}, {});
+            navgrid->SetBlocked(robot_pose.TransformBy(transform));
+          }
         }
       }
       context->SetMessage(output_channel_, navgrid);

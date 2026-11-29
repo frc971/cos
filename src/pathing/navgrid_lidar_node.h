@@ -1,5 +1,6 @@
 #pragma once
 
+#include <deque>
 #include "control_loop/node.h"
 #include "lidar/l2_lidar_node.h"
 #include "pathing/pose_message.h"
@@ -26,6 +27,11 @@ class NavgridLidarNode final : public control_loop::INode {
                             callback) override;
 
  private:
+  struct Scan {
+    std::shared_ptr<lidar::L2LidarMessage> cloud;
+    frc::Pose2d robot_pose;
+  };
+
   std::vector<control_loop::MessageDescriptor> dependencies_;
   std::vector<control_loop::MessageDescriptor> publications_;
   std::string output_channel_;
@@ -33,5 +39,6 @@ class NavgridLidarNode final : public control_loop::INode {
   std::string robot_pose_channel_;
   std::vector<std::function<void(const control_loop::Context&)>> callbacks_;
   streamer::NavgridMessage navgrid_;
+  std::deque<Scan> scans_;
 };
 }  // namespace pathing
