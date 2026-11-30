@@ -32,7 +32,7 @@ target_link_libraries(yolo_inference PUBLIC
   CUDA::cudart
   absl::check
   absl::log
-  nvinfer
+  TensorRT::nvinfer
   nvinfer_plugin
 )
 target_include_directories(yolo_inference PUBLIC
