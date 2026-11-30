@@ -16,24 +16,24 @@
 #include <utility>
 #include <vector>
 
-#include <frc/geometry/Pose2d.h>
-#include <frc/geometry/Pose3d.h>
-#include <frc/geometry/struct/Pose2dStruct.h>
-#include <frc/geometry/struct/Pose3dStruct.h>
-#include <networktables/BooleanArrayTopic.h>
-#include <networktables/BooleanTopic.h>
-#include <networktables/DoubleArrayTopic.h>
-#include <networktables/DoubleTopic.h>
-#include <networktables/FloatTopic.h>
-#include <networktables/IntegerArrayTopic.h>
-#include <networktables/IntegerTopic.h>
-#include <networktables/NetworkTableInstance.h>
-#include <networktables/StringArrayTopic.h>
-#include <networktables/StringTopic.h>
-#include <networktables/StructArrayTopic.h>
-#include <networktables/StructTopic.h>
-#include <wpi/DataLog.h>
-#include <wpi/DataLogWriter.h>
+#include <wpi/math/geometry/Pose2d.hpp>
+#include <wpi/math/geometry/Pose3d.hpp>
+#include <wpi/math/geometry/struct/Pose2dStruct.hpp>
+#include <wpi/math/geometry/struct/Pose3dStruct.hpp>
+#include <wpi/nt/BooleanArrayTopic.hpp>
+#include <wpi/nt/BooleanTopic.hpp>
+#include <wpi/nt/DoubleArrayTopic.hpp>
+#include <wpi/nt/DoubleTopic.hpp>
+#include <wpi/nt/FloatTopic.hpp>
+#include <wpi/nt/IntegerArrayTopic.hpp>
+#include <wpi/nt/IntegerTopic.hpp>
+#include <wpi/nt/NetworkTableInstance.hpp>
+#include <wpi/nt/StringArrayTopic.hpp>
+#include <wpi/nt/StringTopic.hpp>
+#include <wpi/nt/StructArrayTopic.hpp>
+#include <wpi/nt/StructTopic.hpp>
+#include <wpi/datalog/DataLog.hpp>
+#include <wpi/datalog/DataLogWriter.hpp>
 
 #include "control_loop/message.h"
 
@@ -57,7 +57,7 @@ struct LogFieldTypes;
 #define COS_LOG_FIELD(Value, Entry, Topic) \
   template <> struct LogFieldTypes<Value> { \
     using entry = wpi::log::Entry; \
-    using topic = nt::Topic; \
+    using topic = wpi::nt::Topic; \
   };
 COS_LOG_FIELD(bool, BooleanLogEntry, BooleanTopic)
 COS_LOG_FIELD(std::int64_t, IntegerLogEntry, IntegerTopic)
@@ -68,12 +68,12 @@ COS_LOG_FIELD(std::vector<std::string>, StringArrayLogEntry, StringArrayTopic)
 COS_LOG_FIELD(std::vector<std::int64_t>, IntegerArrayLogEntry, IntegerArrayTopic)
 COS_LOG_FIELD(std::vector<double>, DoubleArrayLogEntry, DoubleArrayTopic)
 COS_LOG_FIELD(std::vector<int>, BooleanArrayLogEntry, BooleanArrayTopic)
-COS_LOG_FIELD(frc::Pose2d, StructLogEntry<frc::Pose2d>, StructTopic<frc::Pose2d>)
-COS_LOG_FIELD(frc::Pose3d, StructLogEntry<frc::Pose3d>, StructTopic<frc::Pose3d>)
-COS_LOG_FIELD(std::vector<frc::Pose2d>, StructArrayLogEntry<frc::Pose2d>,
-              StructArrayTopic<frc::Pose2d>)
-COS_LOG_FIELD(std::vector<frc::Pose3d>, StructArrayLogEntry<frc::Pose3d>,
-              StructArrayTopic<frc::Pose3d>)
+COS_LOG_FIELD(wpi::math::Pose2d, StructLogEntry<wpi::math::Pose2d>, StructTopic<wpi::math::Pose2d>)
+COS_LOG_FIELD(wpi::math::Pose3d, StructLogEntry<wpi::math::Pose3d>, StructTopic<wpi::math::Pose3d>)
+COS_LOG_FIELD(std::vector<wpi::math::Pose2d>, StructArrayLogEntry<wpi::math::Pose2d>,
+              StructArrayTopic<wpi::math::Pose2d>)
+COS_LOG_FIELD(std::vector<wpi::math::Pose3d>, StructArrayLogEntry<wpi::math::Pose3d>,
+              StructArrayTopic<wpi::math::Pose3d>)
 #undef COS_LOG_FIELD
 
 template <typename T>
@@ -91,8 +91,8 @@ struct IsDuration<std::chrono::duration<Rep, Period>> : std::true_type {};
 template <typename T>
 inline constexpr bool IsNativeArrayElement =
     std::is_arithmetic_v<T> || std::is_enum_v<T> ||
-    std::is_same_v<T, std::string> || std::is_same_v<T, frc::Pose2d> ||
-    std::is_same_v<T, frc::Pose3d>;
+    std::is_same_v<T, std::string> || std::is_same_v<T, wpi::math::Pose2d> ||
+    std::is_same_v<T, wpi::math::Pose3d>;
 template <typename T>
 struct IsIgnoredField : std::false_type {};
 template <typename T, typename Allocator>
@@ -140,7 +140,7 @@ auto NormalizeLogValue(const T& value) {
 
 template <typename Root, typename Getter>
 void RegisterValue(wpi::log::DataLogWriter& log,
-                   const nt::NetworkTableInstance& instance,
+                   const wpi::nt::NetworkTableInstance& instance,
                    const std::string& path,
                    Getter getter, std::vector<std::string>& paths,
                    std::vector<std::move_only_function<void(
@@ -198,7 +198,7 @@ void RegisterValue(wpi::log::DataLogWriter& log,
 
 template <typename T>
 auto RegisterFields(wpi::log::DataLogWriter& log,
-                    const nt::NetworkTableInstance& instance,
+                    const wpi::nt::NetworkTableInstance& instance,
                     std::string_view channel,
                     std::vector<std::string>& paths) -> LogFunction {
   using Message = std::conditional_t<std::is_base_of_v<control_loop::IMessage, T>,
@@ -220,7 +220,7 @@ auto RegisterFields(wpi::log::DataLogWriter& log,
     if (capture_time) {
       // Capture times use the server clock; NT Set() expects the local clock
       // and applies the server offset when transmitting the sample.
-      const double local_time = *capture_time * 1'000'000.0 -
+      const double local_time = *capture_time * 1'000'000'000.0 -
                                 instance.GetServerTimeOffset().value_or(0);
       if (std::isfinite(local_time) && local_time >= 0 &&
           local_time <
@@ -231,7 +231,7 @@ auto RegisterFields(wpi::log::DataLogWriter& log,
             std::max<std::int64_t>(1, static_cast<std::int64_t>(local_time));
       }
     } else {
-      timestamp = nt::Now();
+      timestamp = wpi::nt::Now();
     }
     for (auto& append : appenders) append(*typed, timestamp);
     return true;

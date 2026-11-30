@@ -14,7 +14,7 @@ target_link_libraries(cos.localization_solver_common PUBLIC
   cos::logging_types
   ${OpenCV_LIBS}
   wpimath
-  apriltag
+  fields
   cos::nvidia_apriltag_detector_node
   nlohmann_json::nlohmann_json
 )

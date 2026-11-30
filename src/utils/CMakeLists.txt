@@ -59,11 +59,10 @@ target_sources(cos.cv_geometry_utils
 target_link_libraries(cos.cv_geometry_utils PUBLIC
   opencv_calib3d
   opencv_core
-  Eigen3::Eigen
   wpimath
 )
 target_link_libraries(cos.cv_geometry_utils PRIVATE
-  apriltag
+  fields
 )
 
 add_library(cos.image_utils)

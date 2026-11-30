@@ -2,7 +2,7 @@
 
 #include <fstream>
 #include <nlohmann/json.hpp>
-#include <units/angle.h>
+#include <wpi/units/angle.hpp>
 
 #include "absl/log/check.h"
 
@@ -52,36 +52,36 @@ Extrinsics::Extrinsics(const std::filesystem::path& path) {
   translation_y = extrinsics_json.at("translation_y").get<double>();
   translation_z = extrinsics_json.at("translation_z").get<double>();
 
-  rotation_x = units::radian_t{units::degree_t{
+  rotation_x = wpi::units::radian_t{wpi::units::degree_t{
       extrinsics_json.at("rotation_x").get<double>()}}.value();
-  rotation_y = units::radian_t{units::degree_t{
+  rotation_y = wpi::units::radian_t{wpi::units::degree_t{
       extrinsics_json.at("rotation_y").get<double>()}}.value();
-  rotation_z = units::radian_t{units::degree_t{
+  rotation_z = wpi::units::radian_t{wpi::units::degree_t{
       extrinsics_json.at("rotation_z").get<double>()}}.value();
 }
 
 template <>
-[[nodiscard]] auto Extrinsics::ToRobotToCamera<frc::Transform3d>() const
-    -> frc::Transform3d {
-  frc::Pose3d camera_pose(
-      units::meter_t{translation_x}, units::meter_t{translation_y},
-      units::meter_t{translation_z},
-      frc::Rotation3d(units::radian_t{rotation_x}, units::radian_t{rotation_y},
-                      units::radian_t{rotation_z}));
-  frc::Transform3d robot_to_camera(frc::Pose3d{}, camera_pose);
+[[nodiscard]] auto Extrinsics::ToRobotToCamera<wpi::math::Transform3d>() const
+    -> wpi::math::Transform3d {
+  wpi::math::Pose3d camera_pose(
+      wpi::units::meter_t{translation_x}, wpi::units::meter_t{translation_y},
+      wpi::units::meter_t{translation_z},
+      wpi::math::Rotation3d(wpi::units::radian_t{rotation_x}, wpi::units::radian_t{rotation_y},
+                      wpi::units::radian_t{rotation_z}));
+  wpi::math::Transform3d robot_to_camera(wpi::math::Pose3d{}, camera_pose);
   return robot_to_camera;
 }
 
 template <>
-[[nodiscard]] auto Extrinsics::ToCameraToRobot<frc::Transform3d>() const
-    -> frc::Transform3d {
-  return ToRobotToCamera<frc::Transform3d>().Inverse();
+[[nodiscard]] auto Extrinsics::ToCameraToRobot<wpi::math::Transform3d>() const
+    -> wpi::math::Transform3d {
+  return ToRobotToCamera<wpi::math::Transform3d>().Inverse();
 }
 
 template <>
 [[nodiscard]] auto Extrinsics::ToCameraToRobot<cv::Matx44d>() const
     -> cv::Matx44d {
-  auto camera_to_robot = ToRobotToCamera<frc::Transform3d>().Inverse();
+  auto camera_to_robot = ToRobotToCamera<wpi::math::Transform3d>().Inverse();
   return utils::EigenToCvMat(camera_to_robot.ToMatrix());
 }
 

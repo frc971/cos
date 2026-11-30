@@ -9,8 +9,9 @@
 #include <utility>
 #include <vector>
 
-#include <frc/apriltag/AprilTagFieldLayout.h>
-#include <frc/geometry/Pose3d.h>
+#include <wpi/fields/Field.hpp>
+#include <wpi/fields/fields.hpp>
+#include <wpi/math/geometry/Pose3d.hpp>
 #include <opencv2/core/types.hpp>
 
 #include "apriltag/nvidia_apriltag_detector_node.h"
@@ -24,7 +25,7 @@ using tag_detection_t = apriltag::TagDetections::tag_detection;
 struct SolverEstimate {
   std::vector<int> tag_ids;
   std::vector<double> distances;
-  frc::Pose3d pose;
+  wpi::math::Pose3d pose;
   double variance = 0.0;
   double distance = 0.0;
   LOG_FIELDS(SolverEstimate, tag_ids, distances, pose, variance, distance)
@@ -84,12 +85,11 @@ inline const std::vector<cv::Point3d> kApriltagCorners = {
     {kTagSize / 2.0, -kTagSize / 2.0, 0.0},
     {-kTagSize / 2.0, -kTagSize / 2.0, 0.0}};
 
-inline const frc::AprilTagFieldLayout kApriltagLayout =
-    frc::AprilTagFieldLayout::LoadField(
-        frc::AprilTagField::k2026RebuiltAndyMark);
+inline const wpi::fields::Field kApriltagLayout =
+    wpi::fields::GetField(wpi::fields::FieldId::FRC_2026_REBUILT_ANDY_MARK);
 
 auto Variance(int num_tags, double distance, double min_variance, double scalar)
     -> double;
-auto PoseOffField(frc::Pose3d pose) -> bool;
+auto PoseOffField(wpi::math::Pose3d pose) -> bool;
 
 }  // namespace localization

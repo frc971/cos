@@ -3,14 +3,14 @@
 #include <cstddef>
 #include <vector>
 
-#include <frc/geometry/Pose3d.h>
+#include <wpi/math/geometry/Pose3d.hpp>
 
 #include "control_loop/message.h"
 
 namespace gamepiece {
 
 struct gamepiece_detection_t {
-  frc::Pose3d pose;
+  wpi::math::Pose3d pose;
   int tracker_id = -1;
   int class_id = -1;
   float confidence = 0.0F;

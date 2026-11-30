@@ -5,11 +5,11 @@
 #include <Eigen/Core>
 #include <opencv2/core/matx.hpp>
 #include <opencv2/core/types.hpp>
-#include <frc/geometry/Pose3d.h>
-#include <frc/geometry/Transform3d.h>
+#include <wpi/math/geometry/Pose3d.hpp>
+#include <wpi/math/geometry/Transform3d.hpp>
 
-namespace frc {
-class AprilTagFieldLayout;
+namespace wpi::fields {
+class Field;
 }
 
 namespace utils {
@@ -78,11 +78,11 @@ inline auto CrossProduct(const Eigen::Vector3d& vector) -> Eigen::Matrix3d {
 }
 
 auto ConvertOpencvTransformationMatrixToWpilibPose(const cv::Matx44d& matrix)
-    -> frc::Pose3d;
+    -> wpi::math::Pose3d;
 auto ComputeRobotPose(const cv::Vec3d& tvec, const cv::Vec3d& rvec, int tag_id,
-                      const frc::AprilTagFieldLayout& layout,
-                      const cv::Matx44d& camera_to_robot) -> frc::Pose3d;
-auto Pose3dToCvMat(frc::Pose3d pose) -> cv::Matx44d;
-auto Transform3dToCvMat(frc::Transform3d transform) -> cv::Matx44d;
+                      const wpi::fields::Field& layout,
+                      const cv::Matx44d& camera_to_robot) -> wpi::math::Pose3d;
+auto Pose3dToCvMat(wpi::math::Pose3d pose) -> cv::Matx44d;
+auto Transform3dToCvMat(wpi::math::Transform3d transform) -> cv::Matx44d;
 
 }  // namespace utils

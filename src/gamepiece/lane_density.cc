@@ -61,7 +61,7 @@ LaneDensityTracker::LaneDensityTracker(
   distortion_coeffs_ = intrinsics.ToDistortionCoefficients();
 }
 
-auto LaneDensityTracker::GetImageLaneBoundaries(const frc::Pose3d& robot_pose)
+auto LaneDensityTracker::GetImageLaneBoundaries(const wpi::math::Pose3d& robot_pose)
     -> std::array<image_lane_segment_t, 2 * num_lanes + 1> {
   const cv::Matx44d robot_to_field_cv = utils::Pose3dToCvMat(robot_pose);
   const cv::Matx44d field_to_camera =
@@ -90,7 +90,7 @@ auto LaneDensityTracker::GetImageLaneBoundaries(const frc::Pose3d& robot_pose)
 }
 
 auto LaneDensityTracker::GetLaneDensities(const cv::Mat& color_image,
-                                         const frc::Pose3d& robot_pose)
+                                         const wpi::math::Pose3d& robot_pose)
     -> std::array<float, 2 * num_lanes> {
   std::vector<cv::Point2f> thresholded_points;
   cv::Mat3b hsv_image;

@@ -6,7 +6,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include <frc/apriltag/AprilTagFieldLayout.h>
+#include <wpi/fields/Field.hpp>
 #include <opencv2/core/mat.hpp>
 
 #include "control_loop/node.h"
@@ -21,7 +21,7 @@ class MultiTagSolverNode final : public control_loop::INode {
       std::string_view input_channel, std::string_view output_channel,
       const camera::Intrinsics& intrinsics,
       const camera::Extrinsics& extrinsics,
-      const frc::AprilTagFieldLayout& layout = kApriltagLayout,
+      const wpi::fields::Field& layout = kApriltagLayout,
       const std::vector<cv::Point3d>& tag_corners = kApriltagCorners);
 
   void RegisterCallback(const std::function<void(const control_loop::Context&)>&
