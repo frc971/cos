@@ -1,12 +1,14 @@
 #include "streamer/position_estimate_rio_streamer_node.h"
-#include "localization/position.h"
 
-#include "absl/log/log.h"
+#include <cmath>
+
+#include "camera/jpeg_buffer.h"
+#include "localization/position.h"
 
 namespace {
 constexpr wpi::nt::PubSubOptions publish_options = {.pollStorage = 200,
-                                               .sendAll = true,
-                                               .keepDuplicates = true};
+                                                    .sendAll = true,
+                                                    .keepDuplicates = true};
 }
 
 namespace streamer {
@@ -23,15 +25,9 @@ PositionEstimateRioStreamerNode::PositionEstimateRioStreamerNode(
 
   wpi::nt::DoubleArrayTopic position_estimate_topic =
       table->GetDoubleArrayTopic("PositionEstimate");
-  wpi::nt::StructTopic<wpi::math::Pose2d> pose2d_topic =
-      table->GetStructTopic<wpi::math::Pose2d>("Pose2d");
-  wpi::nt::StructTopic<wpi::math::Pose3d> pose3d_topic =
-      table->GetStructTopic<wpi::math::Pose3d>("Pose3d");
 
   position_estimate_publisher_ =
       position_estimate_topic.Publish(publish_options);
-  pose2d_publisher_ = pose2d_topic.Publish(publish_options);
-  pose3d_publisher_ = pose3d_topic.Publish(publish_options);
 }
 
 auto PositionEstimateRioStreamerNode::GetDependencies() const
@@ -62,14 +58,13 @@ auto PositionEstimateRioStreamerNode::CreateCallback()
       return;
     }
 
-    auto pose = position_estimate_message->pose;
-    pose3d_publisher_.Set(pose);
-    pose2d_publisher_.Set(pose.ToPose2d());
-
-    std::array<double, 5> position_estimate_array{
-        pose.X().value(), pose.Y().value(), pose.Rotation().Z().value(),
-        position_estimate_message->variance, GetTimestamp(context)};
-    position_estimate_publisher_.Set(position_estimate_array);
+    const auto& pose = position_estimate_message->pose;
+    if (const auto timestamp = GetTimestamp(context)) {
+      position_estimate_publisher_.Set(std::array<double, 5>{
+          pose.X().value(), pose.Y().value(),
+          pose.Rotation().ToRotation2d().Radians().value(),
+          position_estimate_message->variance, *timestamp});
+    }
     instance_.Flush();
 
     for (const auto& callback : callbacks_) {
@@ -83,34 +78,25 @@ void PositionEstimateRioStreamerNode::RegisterCallback(
   callbacks_.emplace_back(callback);
 }
 
-void PositionEstimateRioStreamerNode::AddCamera(
-    const camera::UVCCameraNode& camera) {
-  get_camera_timestamps_.emplace_back(
-      [path = camera.GetOutputPath()](
-          const control_loop::Context& context) -> std::optional<double> {
-        auto jpeg_buffer = context->GetMessage<camera::JpegBuffer>(path);
-        if (jpeg_buffer == nullptr) {
-          return std::nullopt;
-        }
-        return jpeg_buffer->timestamp;
-      });
+void PositionEstimateRioStreamerNode::AddCameraTimestamp(
+    std::string_view jpeg_channel) {
+  camera_timestamp_channels_.emplace_back(jpeg_channel);
 }
 
 auto PositionEstimateRioStreamerNode::GetTimestamp(
-    const control_loop::Context& context) -> double {
+    const control_loop::Context& context) -> std::optional<double> {
   double total_timestamp = 0;
   int timestamp_num = 0;
-  for (const auto& get_camera_timestamp : get_camera_timestamps_) {
-    auto maybe_timestamp = get_camera_timestamp(context);
-    if (maybe_timestamp.has_value()) {
-      total_timestamp += maybe_timestamp.value();
-      timestamp_num++;
+  for (const auto& channel : camera_timestamp_channels_) {
+    const auto* frame = context->GetMessage<camera::JpegBuffer>(channel);
+    if (frame != nullptr && std::isfinite(frame->timestamp)) {
+      total_timestamp += frame->timestamp;
+      ++timestamp_num;
     }
   }
-  if (timestamp_num == 0) {
-    LOG(WARNING) << "Failed to get timestamp";
-    return 0;
-  }
+  if (timestamp_num == 0)
+    return std::nullopt;
+
   return total_timestamp / timestamp_num;
 }
 
