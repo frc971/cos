@@ -9,7 +9,7 @@ class RioClock {
   // Seconds in the NetworkTables server's clock, or NaN while unsynchronized.
   // Simulation mode returns elapsed local time instead.
   static auto GetTime() -> double;
-  static void EnableSimulation();
+  static auto EnableSimulation() -> std::chrono::nanoseconds;
   static void DisableSimulation();
   static void Restart();
 
@@ -23,6 +23,6 @@ class RioClock {
 
  private:
   static std::atomic<bool> simulation_;
-  static std::chrono::steady_clock::time_point start_time_;
+  static std::atomic<std::chrono::nanoseconds> start_time_;
 };
 }  // namespace control_loop

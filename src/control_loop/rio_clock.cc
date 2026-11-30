@@ -7,14 +7,14 @@
 
 namespace control_loop {
 std::atomic<bool> RioClock::simulation_{false};
-std::chrono::steady_clock::time_point RioClock::start_time_{
-    std::chrono::steady_clock::now()};
+std::atomic<std::chrono::nanoseconds> RioClock::start_time_{};
 
 RioClock::RioClock() = default;
 
-void RioClock::EnableSimulation() {
+auto RioClock::EnableSimulation() -> std::chrono::nanoseconds {
   Restart();
   simulation_ = true;
+  return start_time_.load();
 }
 
 void RioClock::DisableSimulation() {
@@ -28,7 +28,8 @@ auto RioClock::GetInstance() -> RioClock& {
 
 auto RioClock::GetTime() -> double {
   if (simulation_) {
-    const auto time = std::chrono::steady_clock::now() - start_time_;
+    const auto time = std::chrono::nanoseconds{wpi::nt::Now()} -
+                      start_time_.load();
     return std::chrono::duration<double>(time).count();
   } else {
     const auto offset =
@@ -43,7 +44,7 @@ auto RioClock::GetTime() -> double {
 }
 
 void RioClock::Restart() {
-  start_time_ = std::chrono::steady_clock::now();
+  start_time_ = std::chrono::nanoseconds{wpi::nt::Now()};
 }
 
 };  // namespace control_loop

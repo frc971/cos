@@ -15,12 +15,17 @@ auto main(int argc, char** argv) -> int {
     std::cerr << "Unsynchronized RioClock must not return a timestamp\n";
     return 1;
   }
-  RioClock::EnableSimulation();
+  const auto replay_start = RioClock::EnableSimulation();
   const double simulation_start = RioClock::GetTime();
   std::this_thread::sleep_for(std::chrono::milliseconds{10});
+  const auto replay_before = std::chrono::nanoseconds{wpi::nt::Now()} - replay_start;
+  const double replay_time = RioClock::GetTime();
+  const auto replay_after = std::chrono::nanoseconds{wpi::nt::Now()} - replay_start;
   if (simulation_start < 0 || simulation_start > 1 ||
-      RioClock::GetTime() <= simulation_start) {
-    std::cerr << "Simulation clock must advance from zero\n";
+      replay_time <= simulation_start ||
+      replay_time < std::chrono::duration<double>(replay_before).count() ||
+      replay_time > std::chrono::duration<double>(replay_after).count()) {
+    std::cerr << "Simulation clock must advance from its NetworkTables origin\n";
     return 1;
   }
   RioClock::DisableSimulation();
