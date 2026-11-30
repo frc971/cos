@@ -66,9 +66,11 @@ target_compile_options(ixwebsocket PRIVATE
     -Wno-array-bounds
 )
 
-add_subdirectory(src)
 
 include(cmake/DevOrin.cmake)
 include(cmake/LidarOrin.cmake)
 include(cmake/VisionBot.cmake)
 include(cmake/SecondBot.cmake)
+include(cmake/Tensorrt.cmake)
+
+add_subdirectory(src)

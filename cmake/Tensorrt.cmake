@@ -1,0 +1,9 @@
+find_path(TENSORRT_INCLUDE_DIR NvInfer.h REQUIRED)
+find_library(TENSORRT_LIBRARY nvinfer REQUIRED)
+
+add_library(TensorRT::nvinfer UNKNOWN IMPORTED)
+
+set_target_properties(TensorRT::nvinfer PROPERTIES
+    IMPORTED_LOCATION "${TENSORRT_LIBRARY}"
+    INTERFACE_INCLUDE_DIRECTORIES "${TENSORRT_INCLUDE_DIR}"
+)
