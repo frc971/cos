@@ -168,4 +168,5 @@ target_link_libraries(unambiguous_solver_node_test PRIVATE
   absl::flags_parse
   cos::unambiguous_solver_node
   cos::simulation_position_sender_node
+  cos::position_estimate_rio_streamer_node
 )

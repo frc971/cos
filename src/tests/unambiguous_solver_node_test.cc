@@ -1,12 +1,16 @@
 #include "localization/unambiguous_solver_node.h"
 
 #include <array>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
+#include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <wpi/datalog/DataLogReader.hpp>
+#include <wpi/nt/NetworkTableInstance.hpp>
 #include <wpi/util/MemoryBuffer.hpp>
 #include <nlohmann/json.hpp>
 
@@ -26,6 +30,7 @@
 #include "logging/wpilog_writer.h"
 #include "simulation/simulation_position_sender_node.h"
 #include "streamer/jpeg_buffer_streamer_node.h"
+#include "streamer/position_estimate_rio_streamer_node.h"
 #include "utils/stop.h"
 
 using namespace std::chrono_literals;
@@ -38,13 +43,29 @@ ABSL_FLAG(std::string, wpilog_path,                     // NOLINT
 ABSL_FLAG(  // NOLINT
     std::string, log_path, "/cos-logs/second_bot/chezychamps",       // NOLINT
     "Directory containing front, left, and right camera replays.");  // NOLINT
+ABSL_FLAG(std::string, nt_server, "",  // NOLINT
+          "Optional hostname of the Java robot simulation.");  // NOLINT
 
 auto main(int argc, char** argv) -> int {
   absl::ParseCommandLine(argc, argv);
   absl::InitializeLog();
   absl::SetStderrThreshold(absl::LogSeverityAtLeast::kInfo);
   stop::RegisterHandler();
-  control_loop::RioClock::EnableSimulation();
+  const auto nt_server = absl::GetFlag(FLAGS_nt_server);
+  const bool use_server_offset = !nt_server.empty();
+  if (use_server_offset) {
+    auto instance = wpi::nt::NetworkTableInstance::GetDefault();
+    instance.SetServer(nt_server);
+    instance.StartClient("cos_localization_replay");
+    while ((!instance.IsConnected() || !instance.GetServerTimeOffset()) &&
+           !stop::StopRequested()) {
+      std::this_thread::sleep_for(20ms);
+    }
+    if (stop::StopRequested()) return EXIT_SUCCESS;
+  }
+  const auto simulation_start = control_loop::RioClock::EnableSimulation();
+  const auto replay_start =
+      use_server_offset ? std::optional{simulation_start} : std::nullopt;
 
   control_loop::ControlLoop control_loop(1ms);
   const std::string wpilog_path = absl::GetFlag(FLAGS_wpilog_path);
@@ -70,6 +91,13 @@ auto main(int argc, char** argv) -> int {
       });
   control_loop.RegisterNode(solver_node);
 
+  std::shared_ptr<streamer::PositionEstimateRioStreamerNode> rio_sender;
+  if (use_server_offset) {
+    rio_sender = std::make_shared<streamer::PositionEstimateRioStreamerNode>(
+        "pose", "/COS");
+    control_loop.RegisterNode(rio_sender);
+  }
+
   const std::array<std::string_view, 3> camera_names = {"front", "left",
                                                         "right"};
   for (std::size_t i = 0; i < camera_names.size(); ++i) {
@@ -83,7 +111,7 @@ auto main(int argc, char** argv) -> int {
         "/root/constants/second_bot/" + name + "_camera.json";
 
     auto disk_camera_node = std::make_shared<camera::UVCDiskCameraNode>(
-        replay_paths[i], jpeg_channel, replay_offset);
+        replay_paths[i], jpeg_channel, replay_offset, replay_start);
     control_loop.RegisterDependencyNode(disk_camera_node);
 
     auto jpeg_buffer_streamer_node =
@@ -104,6 +132,7 @@ auto main(int argc, char** argv) -> int {
         prefix + "/hardware_apriltag_detections:latency");
 
     solver_node->AddCameraTimestamp(jpeg_channel);
+    if (rio_sender) rio_sender->AddCameraTimestamp(jpeg_channel);
     solver_node->AddCamera(detections_channel, camera::Intrinsics{config_path},
                            camera::Extrinsics{config_path}, control_loop);
   }
