@@ -22,10 +22,10 @@ auto PoseOffField(wpi::math::Pose3d pose) -> bool {
   const double yaw = pose.Rotation().Z().value();
   return !std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z) ||
          !std::isfinite(roll) || !std::isfinite(pitch) || !std::isfinite(yaw) ||
-         x < -kFieldErrorMargin ||
-         x > kApriltagLayout.GetLength().value() / 2 + kFieldErrorMargin ||
-         y < -kFieldErrorMargin ||
-         y > kApriltagLayout.GetWidth().value() / 2 + kFieldErrorMargin ||
+         std::abs(x) >
+             kApriltagLayout.GetLength().value() / 2 + kFieldErrorMargin ||
+         std::abs(y) >
+             kApriltagLayout.GetWidth().value() / 2 + kFieldErrorMargin ||
          std::abs(z) > kMaxRobotHeightError || std::abs(roll) > kMaxRobotTilt ||
          std::abs(pitch) > kMaxRobotTilt;
 }
