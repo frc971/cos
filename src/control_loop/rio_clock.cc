@@ -28,10 +28,11 @@ auto RioClock::GetInstance() -> RioClock& {
 
 auto RioClock::GetTime() -> double {
   if (simulation_) {
-    const auto time = std::chrono::nanoseconds{wpi::nt::Now()} -
-                      start_time_.load();
+    const auto time =
+        std::chrono::nanoseconds{wpi::nt::Now()} - start_time_.load();
     return std::chrono::duration<double>(time).count();
   } else {
+    // during connection to the rio clock, an offset between local nt::Now() and the rio's nt::Now() is determined so that COS can now call the offset to convert between local nt::Now() and the rio's nt::Now(). nt::Now() is independent of which networktable instance we use, and it doesn't automatically sync up with the rio's clock
     const auto offset =
         wpi::nt::NetworkTableInstance::GetDefault().GetServerTimeOffset();
     if (!offset) {
