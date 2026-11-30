@@ -5,8 +5,8 @@
 
 namespace localization {
 
-auto Variance(int num_tags, double distance, double min_variance,
-              double scalar) -> double {
+auto Variance(int num_tags, double distance, double min_variance, double scalar)
+    -> double {
   return distance * scalar / (num_tags * num_tags) + min_variance;
 }
 
@@ -21,12 +21,12 @@ auto PoseOffField(wpi::math::Pose3d pose) -> bool {
   const double pitch = pose.Rotation().Y().value();
   const double yaw = pose.Rotation().Z().value();
   return !std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z) ||
-         !std::isfinite(roll) || !std::isfinite(pitch) ||
-         !std::isfinite(yaw) || x < -kFieldErrorMargin ||
-         x > 16.54 + kFieldErrorMargin || y < -kFieldErrorMargin ||
-         y > 8.0 + kFieldErrorMargin ||
-         std::abs(z) > kMaxRobotHeightError ||
-         std::abs(roll) > kMaxRobotTilt ||
+         !std::isfinite(roll) || !std::isfinite(pitch) || !std::isfinite(yaw) ||
+         x < -kFieldErrorMargin ||
+         x > kApriltagLayout.GetLength().value() / 2 + kFieldErrorMargin ||
+         y < -kFieldErrorMargin ||
+         y > kApriltagLayout.GetWidth().value() / 2 + kFieldErrorMargin ||
+         std::abs(z) > kMaxRobotHeightError || std::abs(roll) > kMaxRobotTilt ||
          std::abs(pitch) > kMaxRobotTilt;
 }
 
