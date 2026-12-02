@@ -18,8 +18,8 @@
 #include "streamer/navgrid_streamer_node.h"
 #include "utils/stop.h"
 
-ABSL_FLAG(std::string, lidar_ip, "192.168.199.110", "LiDAR IPv4 address");
-ABSL_FLAG(std::string, local_ip, "192.168.199.135", "Host IPv4 bind address");
+ABSL_FLAG(std::string, lidar_config, "/root/constants/lidar-orin/lidar.json",
+          "Path to the LiDAR configuration JSON");
 ABSL_FLAG(std::string, lidar_mcap, "", "Output path for LiDAR MCAP recording");
 ABSL_FLAG(std::string, navgrid, "constants/assets/navgrid.json",
           "Path to the base PathPlanner navgrid");
@@ -96,10 +96,8 @@ auto main(int argc, char** argv) -> int {
   }
 
   try {
-    const lidar::L2LidarConfig lidar_config{
-        .lidar_ip = absl::GetFlag(FLAGS_lidar_ip),
-        .local_ip = absl::GetFlag(FLAGS_local_ip),
-    };
+    const auto lidar_config =
+        lidar::L2LidarConfig::Load(absl::GetFlag(FLAGS_lidar_config));
     auto navgrid = std::make_shared<pathing::NavgridLidarNode>(
         absl::GetFlag(FLAGS_navgrid), kNavgridChannel, kCloudChannel,
         kPoseChannel);

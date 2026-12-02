@@ -152,7 +152,7 @@ struct LidarMcapWriterNode::Recording {
             {"timestamp",
              {{"sec", publish_time / kNanosecondsPerSecond},
               {"nsec", publish_time % kNanosecondsPerSecond}}},
-            {"frame_id", "lidar"},
+            {"frame_id", "robot"},
             {"pose",
              {{"position", {{"x", 0}, {"y", 0}, {"z", 0}}},
               {"orientation", {{"x", 0}, {"y", 0}, {"z", 0}, {"w", 1}}}}},

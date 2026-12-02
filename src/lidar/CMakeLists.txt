@@ -12,6 +12,8 @@ target_sources(cos.l2_lidar_node
 target_link_libraries(cos.l2_lidar_node
   PUBLIC
     unilidar_sdk2
+    Eigen3::Eigen
+    nlohmann_json::nlohmann_json
   PRIVATE
     absl::check
 )

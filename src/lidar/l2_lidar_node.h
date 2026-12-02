@@ -1,6 +1,8 @@
 #pragma once
 
+#include <Eigen/Geometry>
 #include <unitree_lidar_sdk.h>
+#include <nlohmann/json_fwd.hpp>
 #include <thread>
 
 #include <utility>
@@ -20,10 +22,15 @@ class L2LidarMessage final : public control_loop::IMessage {
 };
 
 struct L2LidarConfig {
+  static auto FromJson(const nlohmann::json& json) -> L2LidarConfig;
+  static auto Load(const std::string& path) -> L2LidarConfig;
+
   std::string lidar_ip;
   std::string local_ip;
   unsigned short lidar_port = 6101;
   unsigned short local_port = 6201;
+  // Maps LiDAR-local coordinates into the robot frame.
+  Eigen::Isometry3d lidar_to_robot = Eigen::Isometry3d::Identity();
 };
 
 class L2LidarNode final : public control_loop::INode {
@@ -48,6 +55,7 @@ class L2LidarNode final : public control_loop::INode {
   std::vector<control_loop::MessageDescriptor> publications_;
   std::string output_channel_;
   std::vector<std::function<void(const control_loop::Context&)>> callbacks_;
+  const Eigen::Isometry3d lidar_to_robot_;
   unilidar_sdk2::UnitreeLidarReader* reader_;
   std::shared_ptr<L2LidarMessage> pending_scan_;
   std::mutex mutex_;
