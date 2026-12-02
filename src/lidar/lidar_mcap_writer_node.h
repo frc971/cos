@@ -1,5 +1,6 @@
 #pragma once
 
+#include <initializer_list>
 #include <memory>
 #include <string_view>
 
@@ -11,6 +12,9 @@ class LidarMcapWriterNode final : public control_loop::INode {
  public:
   LidarMcapWriterNode(std::string_view input_channel,
                      std::string_view output_path);
+  LidarMcapWriterNode(std::initializer_list<std::string_view> input_channels,
+                     std::string_view output_path,
+                     std::string_view imu_channel = {});
   ~LidarMcapWriterNode() override;
 
   auto CreateCallback()

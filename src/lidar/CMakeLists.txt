@@ -16,6 +16,7 @@ target_link_libraries(cos.l2_lidar_node
     nlohmann_json::nlohmann_json
   PRIVATE
     absl::check
+    absl::log
 )
 
 add_library(cos.l2_aggregate_node)
@@ -55,3 +56,8 @@ target_link_libraries(cos.lidar_mcap_writer_node
     mcap::mcap
     nlohmann_json::nlohmann_json
 )
+
+
+add_library(cos.l2_deskew_node l2_deskew_node.cc)
+add_library(cos::l2_deskew_node ALIAS cos.l2_deskew_node)
+target_link_libraries(cos.l2_deskew_node PUBLIC cos::l2_lidar_node)
