@@ -73,6 +73,7 @@ add_executable(navgrid_lidar_example navgrid_lidar_example.cc)
 target_link_libraries(navgrid_lidar_example PRIVATE
   cos::control_loop
   cos::l2_lidar_node
+  cos::lidar_mcap_writer_node
   cos::navgrid_lidar_node
   cos::navgrid_streamer_node
   cos::stop

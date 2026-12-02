@@ -12,6 +12,7 @@
 #include "absl/log/initialize.h"
 #include "control_loop/control_loop.h"
 #include "lidar/l2_lidar_node.h"
+#include "lidar/lidar_mcap_writer_node.h"
 #include "pathing/navgrid_lidar_node.h"
 #include "pathing/pose_message.h"
 #include "streamer/navgrid_streamer_node.h"
@@ -19,6 +20,7 @@
 
 ABSL_FLAG(std::string, lidar_ip, "192.168.199.110", "LiDAR IPv4 address");
 ABSL_FLAG(std::string, local_ip, "192.168.199.135", "Host IPv4 bind address");
+ABSL_FLAG(std::string, lidar_mcap, "", "Output path for LiDAR MCAP recording");
 ABSL_FLAG(std::string, navgrid, "constants/assets/navgrid.json",
           "Path to the base PathPlanner navgrid");
 ABSL_FLAG(std::string, field_image, "constants/assets/field.png",
@@ -114,6 +116,11 @@ auto main(int argc, char** argv) -> int {
     loop.RegisterDependencyNode(lidar_node);
     loop.RegisterNode(navgrid);
     loop.RegisterNode(stream);
+    const auto mcap_path = absl::GetFlag(FLAGS_lidar_mcap);
+    if (!mcap_path.empty()) {
+      loop.RegisterNode(
+          std::make_shared<lidar::LidarMcapWriterNode>(kCloudChannel, mcap_path));
+    }
 
     stop::RegisterHandler();
     lidar_node->Start();

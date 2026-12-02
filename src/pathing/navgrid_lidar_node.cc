@@ -21,26 +21,32 @@ auto NavgridLidarNode::CreateCallback()
     if (context->IsReady(dependencies_)) {
       const auto& robot_pose_message =
           context->GetMessage<PoseMessage>(robot_pose_channel_);
-      scans_.push_back({
-          .cloud = context->GetSharedMessage<lidar::L2LidarMessage>(
-              l2_lidar_channel_),
-          .robot_pose = robot_pose_message->pose,
-      });
-      auto navgrid = std::make_shared<streamer::NavgridMessage>(navgrid_);
-      if (scans_.size() > 5) {
-        scans_.pop_front();
+      auto cloud =
+          context->GetSharedMessage<lidar::L2LidarMessage>(l2_lidar_channel_);
+      if (cloud && robot_pose_message) {
+        scans_.push_back({
+            .cloud = std::move(cloud),
+            .robot_pose = robot_pose_message->pose,
+        });
+        if (scans_.size() > 5) {
+          scans_.pop_front();
+        }
       }
-      navgrid->Clear();
-      for (const auto& [cloud, robot_pose] : scans_) {
-        for (const unilidar_sdk2::PointUnitree& point : cloud->cloud.points) {
-          if (point.z > 0.1 && point.z < 0.2) {
-            frc::Transform2d transform(
-                {units::meter_t{point.x}, units::meter_t{point.y}}, {});
-            navgrid->SetBlocked(robot_pose.TransformBy(transform));
+      std::shared_ptr<streamer::NavgridMessage> navgrid;
+      if (!scans_.empty()) {
+        navgrid = std::make_shared<streamer::NavgridMessage>(navgrid_);
+        navgrid->Clear();
+        for (const auto& [cloud, robot_pose] : scans_) {
+          for (const unilidar_sdk2::PointUnitree& point : cloud->cloud.points) {
+            if (point.z > 0.1 && point.z < 0.2) {
+              frc::Transform2d transform(
+                  {units::meter_t{point.x}, units::meter_t{point.y}}, {});
+              navgrid->SetBlocked(robot_pose.TransformBy(transform));
+            }
           }
         }
       }
-      context->SetMessage(output_channel_, navgrid);
+      context->SetMessage(output_channel_, std::move(navgrid));
       for (const auto& callback : callbacks_) {
         callback(context);
       }

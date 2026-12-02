@@ -49,7 +49,7 @@ class L2LidarNode final : public control_loop::INode {
   std::string output_channel_;
   std::vector<std::function<void(const control_loop::Context&)>> callbacks_;
   unilidar_sdk2::UnitreeLidarReader* reader_;
-  std::optional<unilidar_sdk2::PointCloudUnitree> cloud_;
+  std::shared_ptr<L2LidarMessage> pending_scan_;
   std::mutex mutex_;
   std::jthread thread_;
 };
