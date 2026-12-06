@@ -6,6 +6,7 @@
 #     "mcap",
 #     "numpy",
 #     "open3d==0.19.0",
+#     "scipy",
 #     "zstandard",
 # ]
 # ///
@@ -16,12 +17,15 @@ import binascii
 import json
 import math
 import sys
+from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import open3d as o3d
 from mcap.exceptions import McapError
 from mcap.reader import make_reader
+from scipy.spatial.transform import Rotation
 
 registration = o3d.pipelines.registration
 
@@ -79,7 +83,7 @@ def read_scans(path, topic):
                     or channel.message_encoding != "json"):
                 raise ValueError(f"topic {topic!r} must contain JSON foxglove.PointCloud messages")
             try:
-                yield decode_xyz(message.data)
+                yield message.log_time, message.publish_time, decode_xyz(message.data)
             except (ValueError, KeyError, TypeError, binascii.Error) as exc:
                 raise ValueError(
                     f"malformed cloud on {topic!r} at MCAP log time {message.log_time}: {exc}"
@@ -88,19 +92,21 @@ def read_scans(path, topic):
         raise ValueError(f"no messages found on topic {topic!r}")
 
 
-def prepare_cloud(xyz, voxel_size):
+def downsample(xyz, voxel_size):
     cloud = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(xyz))
-    cloud = cloud.voxel_down_sample(voxel_size)
-    if len(cloud.points) < 30:
-        return None
+    return cloud.voxel_down_sample(voxel_size)
+
+
+def estimate_normals(cloud, voxel_size):
     cloud.estimate_normals(
         o3d.geometry.KDTreeSearchParamHybrid(radius=3 * voxel_size, max_nn=30)
     )
-    return cloud
 
 
 def match(source, target, initial, distance):
-    estimate = registration.TransformationEstimationPointToPlane()
+    estimate = registration.TransformationEstimationPointToPlane(
+        registration.HuberLoss(distance / 2)
+    )
     coarse = registration.registration_icp(
         source, target, 2 * distance, initial, estimate
     )
@@ -109,13 +115,80 @@ def match(source, target, initial, distance):
     )
 
 
-def accepted(result, overlap, max_rmse):
-    return (
-        np.isfinite(result.transformation).all()
-        and result.fitness >= overlap
-        and result.inlier_rmse <= max_rmse
-        and len(result.correspondence_set) >= 30
+@dataclass
+class MatchQuality:
+    fitness: float
+    rmse: float
+    inliers: int
+    observability: float | None = None
+    rejection: str | None = None
+
+
+def assess_match(source, target, result, overlap, max_rmse, min_observability):
+    quality = MatchQuality(
+        result.fitness, result.inlier_rmse, len(result.correspondence_set)
     )
+    if not np.isfinite(result.transformation).all() or not all(
+        math.isfinite(value) for value in (quality.fitness, quality.rmse)
+    ):
+        quality.rejection = "nonfinite_registration"
+    elif quality.inliers < 30:
+        quality.rejection = "too_few_inliers"
+    elif quality.fitness < overlap:
+        quality.rejection = "low_overlap"
+    elif quality.rmse > max_rmse:
+        quality.rejection = "high_rmse"
+    else:
+        correspondence = np.asarray(result.correspondence_set)
+        relative = (
+            np.asarray(source.points)[correspondence[:, 0]]
+            @ result.transformation[:3, :3].T
+        )
+        normals = np.asarray(target.normals)[correspondence[:, 1]]
+        # Compare rotation and translation at the RMS range of the inliers.
+        radius = max(0.1, np.sqrt(np.mean(np.sum(relative**2, axis=1))))
+        jacobian = np.column_stack((np.cross(relative, normals) / radius, normals))
+        eigenvalues = np.linalg.eigvalsh(jacobian.T @ jacobian)
+        quality.observability = (
+            float(max(0.0, eigenvalues[0]) / eigenvalues[-1])
+            if eigenvalues[-1] > 0 else 0.0
+        )
+        if quality.observability < min_observability:
+            quality.rejection = "unconstrained_motion"
+    return quality
+
+
+def transform_points(cloud, transform):
+    return np.asarray(cloud.points) @ transform[:3, :3].T + transform[:3, 3]
+
+
+def local_map(clouds, graph, size, voxel_size):
+    anchor = np.linalg.inv(graph.nodes[-1].pose)
+    start = max(0, len(clouds) - size)
+    xyz = np.concatenate([
+        transform_points(clouds[index], anchor @ graph.nodes[index].pose)
+        for index in range(start, len(clouds))
+    ])
+    target = downsample(xyz, voxel_size)
+    estimate_normals(target, voxel_size)
+    return target
+
+
+def predict_motion(previous_motion, times, now):
+    if len(times) < 2:
+        return np.eye(4)
+    elapsed = times[-1] - times[-2]
+    if elapsed <= 0 or now <= times[-1]:
+        return previous_motion
+    # Bound extrapolation across packet gaps before trying the last pose.
+    scale = min(3.0, (now - times[-1]) / elapsed)
+    prediction = np.eye(4)
+    rotation = Rotation.from_matrix(previous_motion[:3, :3])
+    prediction[:3, :3] = Rotation.from_rotvec(
+        rotation.as_rotvec() * scale
+    ).as_matrix()
+    prediction[:3, 3] = scale * previous_motion[:3, 3]
+    return prediction
 
 
 def add_loop_closures(graph, clouds, args, distance):
@@ -132,13 +205,15 @@ def add_loop_closures(graph, clouds, args, distance):
         for prior in candidates[:3]:
             initial = np.linalg.solve(graph.nodes[prior].pose, graph.nodes[current].pose)
             result = match(clouds[current], clouds[prior], initial, distance)
-            if not accepted(result, overlap, args.max_rmse):
+            if assess_match(clouds[current], clouds[prior], result, overlap,
+                            args.max_rmse, args.min_observability).rejection:
                 continue
             reverse = registration.evaluate_registration(
                 clouds[prior], clouds[current], distance,
                 np.linalg.inv(result.transformation),
             )
-            if not accepted(reverse, overlap, args.max_rmse):
+            if assess_match(clouds[prior], clouds[current], reverse, overlap,
+                            args.max_rmse, args.min_observability).rejection:
                 continue
             correction = np.linalg.solve(initial, result.transformation)
             angle = math.acos(np.clip((np.trace(correction[:3, :3]) - 1) / 2, -1, 1))
@@ -155,64 +230,143 @@ def add_loop_closures(graph, clouds, args, distance):
     return added
 
 
+def skipped_intervals(scans):
+    intervals = []
+    start = None
+    for index, scan in enumerate(scans):
+        if scan["status"] == "rejected":
+            if start is None:
+                start = index
+        elif start is not None:
+            intervals.append((start, index - 1))
+            start = None
+    if start is not None:
+        intervals.append((start, len(scans) - 1))
+    return [
+        {
+            "first_scan": a + 1, "last_scan": b + 1, "count": b - a + 1,
+            "first_log_time_ns": scans[a]["log_time_ns"],
+            "last_log_time_ns": scans[b]["log_time_ns"],
+            "recovered": b < len(scans) - 1,
+        }
+        for a, b in intervals
+    ]
+
+
 def build_map(args):
     graph = registration.PoseGraph()
-    clouds = []
+    clouds, accepted_scan_times, scans = [], [], []
+    target = None
     previous_motion = np.eye(4)
     distance = 2.5 * args.voxel_size
-    skipped = 0
-    for xyz in read_scans(args.input, args.topic):
-        cloud = prepare_cloud(xyz, args.voxel_size)
-        if cloud is None:
-            skipped += 1
+    for log_time, publish_time, xyz in read_scans(args.input, args.topic):
+        entry = {
+            "scan": len(scans) + 1, "log_time_ns": log_time,
+            "publish_time_ns": publish_time,
+        }
+        scans.append(entry)
+        cloud = downsample(xyz, args.voxel_size)
+        if len(cloud.points) < 30:
+            entry.update(status="rejected", reason="too_few_points")
             continue
+
         if not clouds:
             graph.nodes.append(registration.PoseGraphNode(np.eye(4)))
         else:
-            result = match(cloud, clouds[-1], previous_motion, distance)
-            if not accepted(result, args.min_overlap, args.max_rmse):
-                skipped += 1
+            prediction = predict_motion(previous_motion, accepted_scan_times, publish_time)
+            result = match(cloud, target, prediction, distance)
+            quality = assess_match(cloud, target, result, args.min_overlap,
+                                   args.max_rmse, args.min_observability)
+            if quality.rejection and not np.allclose(prediction, np.eye(4)):
+                retry = match(cloud, target, np.eye(4), distance)
+                retry_quality = assess_match(
+                    cloud, target, retry, args.min_overlap, args.max_rmse,
+                    args.min_observability,
+                )
+                if not retry_quality.rejection or retry_quality.inliers > quality.inliers:
+                    result, quality = retry, retry_quality
+
+            entry.update(
+                fitness=quality.fitness if math.isfinite(quality.fitness) else None,
+                rmse_m=quality.rmse if math.isfinite(quality.rmse) else None,
+                inliers=quality.inliers, observability=quality.observability,
+            )
+            if quality.rejection:
+                entry.update(status="rejected", reason=quality.rejection)
                 continue
-            previous_motion = result.transformation
-            # ICP maps current coordinates into the previous accepted scan.
-            pose = graph.nodes[-1].pose @ previous_motion
+
+            motion = result.transformation
+            pose = graph.nodes[-1].pose @ motion
             information = registration.get_information_matrix_from_point_clouds(
-                cloud, clouds[-1], distance, previous_motion
+                cloud, target, distance, motion
             )
             graph.edges.append(registration.PoseGraphEdge(
-                len(clouds), len(clouds) - 1, previous_motion, information
+                len(clouds), len(clouds) - 1, motion, information
             ))
             graph.nodes.append(registration.PoseGraphNode(pose))
+            previous_motion = motion
+        estimate_normals(cloud, args.voxel_size)
         clouds.append(cloud)
+        accepted_scan_times.append(publish_time)
+        entry.update(status="accepted")
+        target = local_map(clouds, graph, args.submap_scans, args.voxel_size)
 
+    gaps = skipped_intervals(scans)
+    longest_gap = max((gap["count"] for gap in gaps), default=0)
+    trailing_gap = gaps[-1]["count"] if gaps and not gaps[-1]["recovered"] else 0
+    error = None
     if len(clouds) < 2:
-        raise ValueError(
-            f"need at least two aligned scans, accepted {len(clouds)} and skipped {skipped}"
-        )
+        error = f"need at least two aligned scans, accepted {len(clouds)}"
+    elif trailing_gap >= args.max_trailing_gap:
+        error = f"tracking lost: {trailing_gap} consecutive scans rejected at the end"
+    closures = retained = 0
+    if not error or (args.allow_partial and len(clouds) >= 2):
+        closures = add_loop_closures(graph, clouds, args, distance)
+        if closures:
+            registration.global_optimization(
+                graph,
+                registration.GlobalOptimizationLevenbergMarquardt(),
+                registration.GlobalOptimizationConvergenceCriteria(),
+                registration.GlobalOptimizationOption(
+                    max_correspondence_distance=distance, reference_node=0
+                ),
+            )
+            retained = sum(edge.uncertain for edge in graph.edges)
 
-    closures = add_loop_closures(graph, clouds, args, distance)
-    if closures:
-        registration.global_optimization(
-            graph,
-            registration.GlobalOptimizationLevenbergMarquardt(),
-            registration.GlobalOptimizationConvergenceCriteria(),
-            registration.GlobalOptimizationOption(
-                max_correspondence_distance=distance, reference_node=0
-            ),
-        )
+    poses = iter(graph.nodes)
+    for scan in scans:
+        if scan["status"] == "accepted":
+            scan["map_from_scan"] = next(poses).pose.tolist()
+    rejected = Counter(scan["reason"] for scan in scans if scan["status"] == "rejected")
+    report = {
+        "input": str(args.input), "topic": args.topic, "map_frame": "first_accepted_scan",
+        "aligned_scans": len(clouds), "rejected_scans": sum(rejected.values()),
+        "rejection_reasons": dict(rejected), "longest_rejected_run": longest_gap,
+        "trailing_rejected_run": trailing_gap, "skipped_intervals": gaps,
+        "loop_closures_added": closures, "loop_closures_retained": retained,
+        "tracking_error": error, "scans": scans,
+    }
+    report_path = args.output.with_suffix(".trajectory.json")
+    with report_path.open("w", encoding="utf-8") as stream:
+        json.dump(report, stream, indent=2, allow_nan=False)
+        stream.write("\n")
+    print(f"Wrote trajectory and scan diagnostics to {report_path}.")
+    if error:
+        if not args.allow_partial or len(clouds) < 2:
+            raise ValueError(error)
+        print(f"Warning: exporting a partial map ({error}).", file=sys.stderr)
 
     xyz = np.concatenate([
-        np.asarray(cloud.transform(node.pose).points)
+        transform_points(cloud, node.pose)
         for cloud, node in zip(clouds, graph.nodes, strict=True)
     ])
-    merged = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(xyz))
-    merged = merged.voxel_down_sample(args.voxel_size)
-    # Only XYZ is needed for the fixed registration target.
+    merged = downsample(xyz, args.voxel_size)
     if not o3d.io.write_point_cloud(str(args.output), merged, write_ascii=False):
         raise OSError(f"could not write {args.output}")
     print(
         f"Wrote {len(merged.points)} points to {args.output} in the first scan frame "
-        f"({len(clouds)} scans aligned, {skipped} skipped, {closures} loop closures added)."
+        f"({len(clouds)} aligned, {sum(rejected.values())} skipped, "
+        f"longest gap {longest_gap}, {retained}/{closures} loop closures retained)."
     )
 
 
@@ -224,6 +378,14 @@ def main():
     parser.add_argument("--voxel-size", type=float, default=0.08, help="voxel size in meters")
     parser.add_argument("--min-overlap", type=float, default=0.35, help="minimum ICP inlier fraction")
     parser.add_argument("--max-rmse", type=float, default=0.08, help="maximum ICP inlier RMSE in meters")
+    parser.add_argument("--submap-scans", type=int, default=8,
+                        help="recent aligned scans to use as the ICP target")
+    parser.add_argument("--min-observability", type=float, default=0.001,
+                        help="minimum normalized ICP Hessian eigenvalue ratio")
+    parser.add_argument("--max-trailing-gap", type=int, default=10,
+                        help="number of consecutive final rejections that fail the run")
+    parser.add_argument("--allow-partial", action="store_true",
+                        help="export a partial map if tracking remains lost")
     args = parser.parse_args()
     if args.output.suffix.lower() != ".pcd":
         parser.error("output must have a .pcd extension")
@@ -233,6 +395,10 @@ def main():
         parser.error("--min-overlap must be greater than zero and at most one")
     if not math.isfinite(args.max_rmse) or args.max_rmse <= 0:
         parser.error("--max-rmse must be finite and positive")
+    if args.submap_scans < 1 or args.max_trailing_gap < 1:
+        parser.error("--submap-scans and --max-trailing-gap must be positive")
+    if not 0 < args.min_observability <= 1:
+        parser.error("--min-observability must be greater than zero and at most one")
     try:
         build_map(args)
     except (OSError, ValueError, McapError, RuntimeError) as exc:
