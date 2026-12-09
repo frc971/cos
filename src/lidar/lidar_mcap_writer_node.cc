@@ -68,34 +68,6 @@ constexpr char kPointCloudSchema[] = R"json({
   }
 })json";
 
-constexpr char kImuSchema[] = R"json({
-  "type": "object",
-  "properties": {
-    "timestamp": {"$ref": "#/$defs/time"},
-    "device_timestamp": {"$ref": "#/$defs/time"},
-    "frame_id": {"type": "string"},
-    "sequence": {"type": "integer"},
-    "quaternion": {
-      "description": "Robot orientation in the IMU reference frame, in [x, y, z, w] order",
-      "type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4
-    },
-    "angular_velocity": {"$ref": "#/$defs/vector3"},
-    "linear_acceleration": {"$ref": "#/$defs/vector3"}
-  },
-  "$defs": {
-    "time": {
-      "type": "object",
-      "properties": {"sec": {"type": "integer"}, "nsec": {"type": "integer"}}
-    },
-    "vector3": {
-      "type": "object",
-      "properties": {
-        "x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}
-      }
-    }
-  }
-})json";
-
 constexpr int kFloat32 = 7;
 constexpr int kUint32 = 5;
 constexpr mcap::Timestamp kNanosecondsPerSecond = 1'000'000'000;
@@ -123,13 +95,7 @@ struct LidarMcapWriterNode::Recording {
     mcap::Schema schema("foxglove.PointCloud", "jsonschema", kPointCloudSchema);
     writer.addSchema(schema);
     for (const auto& input : inputs) {
-      auto schema_id = schema.id;
-      if (input.GetTypes().contains(typeid(L2ImuMessage))) {
-        mcap::Schema imu_schema("unitree.L2Imu", "jsonschema", kImuSchema);
-        writer.addSchema(imu_schema);
-        schema_id = imu_schema.id;
-      }
-      mcap::Channel channel(input.GetChannel(), "json", schema_id);
+      mcap::Channel channel(input.GetChannel(), "json", schema.id);
       writer.addChannel(channel);
       channels.push_back({channel.id, std::nullopt});
     }
@@ -211,39 +177,6 @@ struct LidarMcapWriterNode::Recording {
     }
   }
 
-  void WriteImu(std::size_t channel_index, std::uint64_t context_id,
-                const L2ImuMessage& batch) {
-    std::scoped_lock lock(mutex);
-    if (failed || last_imu_context == context_id) {
-      return;
-    }
-    last_imu_context = context_id;
-    const auto vector3 = [](const float (&values)[3]) -> nlohmann::json {
-      return {{"x", values[0]}, {"y", values[1]}, {"z", values[2]}};
-    };
-    for (const auto& sample : batch.samples) {
-      const auto& imu = sample.data;
-      const auto received = static_cast<mcap::Timestamp>(
-          std::chrono::duration_cast<std::chrono::nanoseconds>(
-              sample.received.time_since_epoch()).count());
-      const std::string payload = nlohmann::json{
-          {"timestamp", {{"sec", received / kNanosecondsPerSecond},
-                         {"nsec", received % kNanosecondsPerSecond}}},
-          {"device_timestamp", {{"sec", imu.info.stamp.sec},
-                                {"nsec", imu.info.stamp.nsec}}},
-          {"frame_id", "robot"},
-          {"sequence", imu.info.seq},
-          {"quaternion", imu.quaternion},
-          {"angular_velocity", vector3(imu.angular_velocity)},
-          {"linear_acceleration", vector3(imu.linear_acceleration)},
-      }.dump();
-      if (!WritePayload(channels[channel_index].id, imu.info.seq, received,
-                        received, payload)) {
-        return;
-      }
-    }
-  }
-
   auto WritePayload(mcap::ChannelId channel_id, std::uint32_t sequence,
                     mcap::Timestamp log_time, mcap::Timestamp publish_time,
                     const std::string& payload) -> bool {
@@ -278,7 +211,6 @@ struct LidarMcapWriterNode::Recording {
   std::vector<Channel> channels;
   std::mutex mutex;
   bool failed = false;
-  std::optional<std::uint64_t> last_imu_context;
 };
 
 LidarMcapWriterNode::LidarMcapWriterNode(std::string_view input_channel,
@@ -287,12 +219,9 @@ LidarMcapWriterNode::LidarMcapWriterNode(std::string_view input_channel,
 
 LidarMcapWriterNode::LidarMcapWriterNode(
     std::initializer_list<std::string_view> input_channels,
-    std::string_view output_path, std::string_view imu_channel) {
+    std::string_view output_path) {
   for (const auto channel : input_channels) {
     dependencies_.emplace_back(channel, typeid(L2LidarMessage));
-  }
-  if (!imu_channel.empty()) {
-    dependencies_.emplace_back(imu_channel, typeid(L2ImuMessage));
   }
   recording_ = std::make_unique<Recording>(dependencies_, output_path);
 }
@@ -304,13 +233,8 @@ auto LidarMcapWriterNode::CreateCallback()
   return [this](const control_loop::Context& context) {
     for (std::size_t i = 0; i < dependencies_.size(); ++i) {
       const auto& dependency = dependencies_[i];
-      if (dependency.GetTypes().contains(typeid(L2ImuMessage))) {
-        if (const auto* imu =
-                context->GetMessage<L2ImuMessage>(dependency.GetChannel())) {
-          recording_->WriteImu(i, context->id, *imu);
-        }
-      } else if (const auto* cloud = context->GetMessage<L2LidarMessage>(
-                     dependency.GetChannel())) {
+      if (const auto* cloud =
+              context->GetMessage<L2LidarMessage>(dependency.GetChannel())) {
         recording_->Write(i, cloud->cloud);
       }
     }
