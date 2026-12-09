@@ -8,3 +8,9 @@
 [submodule "third_party/json"]
 	path = third_party/json
 	url = https://github.com/nlohmann/json
+[submodule "third_party/small_gicp"]
+	path = third_party/small_gicp
+	url = https://github.com/koide3/small_gicp.git
+[submodule "third_party/mcap"]
+	path = third_party/mcap
+	url = https://github.com/foxglove/mcap.git
