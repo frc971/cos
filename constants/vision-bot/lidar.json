@@ -1,0 +1,14 @@
+{
+  "lidar_ip": "10.99.72.12",
+  "local_ip": "10.99.72.11",
+  "lidar_port": 5809,
+  "local_port": 5809,
+  "extrinsics": {
+    "translation_x": 0.0,
+    "translation_y": 0.0,
+    "translation_z": 0.0,
+    "rotation_x": 0.0,
+    "rotation_y": 0.0,
+    "rotation_z": 0.0
+  }
+}
