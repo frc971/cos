@@ -9,10 +9,11 @@
 #include <thread>
 #include <vector>
 
+#include <nlohmann/json.hpp>
 #include <wpi/datalog/DataLogReader.hpp>
+#include <wpi/fields/Field.hpp>
 #include <wpi/nt/NetworkTableInstance.hpp>
 #include <wpi/util/MemoryBuffer.hpp>
-#include <nlohmann/json.hpp>
 
 #include "absl/base/log_severity.h"
 #include "absl/flags/flag.h"
@@ -35,16 +36,16 @@
 
 using namespace std::chrono_literals;
 
-ABSL_FLAG(bool, reject_far_tags, true,                            // NOLINT
-          "Reject tags and estimates that fail sanity checks.");  // NOLINT
-ABSL_FLAG(std::string, wpilog_path,                     // NOLINT
-          "/root/unambiguous_solver_node_test.wpilog",  // NOLINT
-          "Where to save the replay's WPILOG.");        // NOLINT
-ABSL_FLAG(  // NOLINT
+ABSL_FLAG(bool, reject_far_tags, true,                               // NOLINT
+          "Reject tags and estimates that fail sanity checks.");     // NOLINT
+ABSL_FLAG(std::string, wpilog_path,                                  // NOLINT
+          "/root/unambiguous_solver_node_test.wpilog",               // NOLINT
+          "Where to save the replay's WPILOG.");                     // NOLINT
+ABSL_FLAG(                                                           // NOLINT
     std::string, log_path, "/cos-logs/second_bot/chezychamps",       // NOLINT
     "Directory containing front, left, and right camera replays.");  // NOLINT
-ABSL_FLAG(std::string, nt_server, "",  // NOLINT
-          "Optional hostname of the Java robot simulation.");  // NOLINT
+ABSL_FLAG(std::string, nt_server, "",                                // NOLINT
+          "Optional hostname of the Java robot simulation.");        // NOLINT
 
 auto main(int argc, char** argv) -> int {
   absl::ParseCommandLine(argc, argv);
@@ -61,7 +62,8 @@ auto main(int argc, char** argv) -> int {
            !stop::StopRequested()) {
       std::this_thread::sleep_for(20ms);
     }
-    if (stop::StopRequested()) return EXIT_SUCCESS;
+    if (stop::StopRequested())
+      return EXIT_SUCCESS;
   }
   const auto simulation_start = control_loop::RioClock::EnableSimulation();
   const auto replay_start =
@@ -78,8 +80,8 @@ auto main(int argc, char** argv) -> int {
       (replay_root / "front").string(), (replay_root / "left").string(),
       (replay_root / "right").string()};
   const double replay_offset = camera::GetEarliestTimestamp(replay_paths);
-  auto solver_node =
-      std::make_shared<localization::UnambiguousSolverNode>("pose");
+  auto solver_node = std::make_shared<localization::UnambiguousSolverNode>(
+      "pose", wpi::fields::Field{"/root/constants/field-tags.json"});
   solver_node->SetRejectFarTags(absl::GetFlag(FLAGS_reject_far_tags));
   solver_node->RegisterCallback(
       [](const control_loop::Context& context) -> void {
@@ -132,7 +134,8 @@ auto main(int argc, char** argv) -> int {
         prefix + "/hardware_apriltag_detections:latency");
 
     solver_node->AddCameraTimestamp(jpeg_channel);
-    if (rio_sender) rio_sender->AddCameraTimestamp(jpeg_channel);
+    if (rio_sender)
+      rio_sender->AddCameraTimestamp(jpeg_channel);
     solver_node->AddCamera(detections_channel, camera::Intrinsics{config_path},
                            camera::Extrinsics{config_path}, control_loop);
   }
