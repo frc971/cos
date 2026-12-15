@@ -8,7 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include <frc/apriltag/AprilTagFieldLayout.h>
+#include <wpi/fields/Field.hpp>
 #include "control_loop/node.h"
 #include "localization/multi_tag_solver_node.h"
 #include "localization/position.h"
@@ -19,7 +19,7 @@ namespace localization {
 class UnambiguousSolverNode final : public control_loop::INode {
  public:
   UnambiguousSolverNode(std::string_view output_channel,
-                        frc::AprilTagFieldLayout layout = kApriltagLayout);
+                        wpi::fields::Field layout = kApriltagLayout);
 
   void RegisterCallback(const std::function<void(const control_loop::Context&)>&
                             callback) override;
@@ -41,10 +41,10 @@ class UnambiguousSolverNode final : public control_loop::INode {
                  control_loop::ControlLoop& control_loop);
 
  private:
-  static auto Cost(const frc::Pose3d& a, const frc::Pose3d& b) -> double;
+  static auto Cost(const wpi::math::Pose3d& a, const wpi::math::Pose3d& b) -> double;
   auto ComputeCost(const std::vector<solver_estimate_t>& poses) -> double;
   static auto WeightedAveragePose(
-      const std::vector<solver_estimate_t>& solutions) -> frc::Pose3d;
+      const std::vector<solver_estimate_t>& solutions) -> wpi::math::Pose3d;
   auto SearchSolutions(
       const std::vector<ambiguous_estimate_t*>& all_pose_estimates,
       size_t index, std::vector<solver_estimate_t>& current_solution,
@@ -56,7 +56,7 @@ class UnambiguousSolverNode final : public control_loop::INode {
 
   std::string output_channel_;
   std::vector<std::string> camera_timestamp_channels_;
-  frc::AprilTagFieldLayout layout_;
+  wpi::fields::Field layout_;
   std::vector<std::string> detection_batch_channels_;
   struct PendingDetectionBatch {
     std::weak_ptr<control_loop::ContextInternal> context;

@@ -8,7 +8,7 @@
 #include <unordered_set>
 #include <utility>
 
-#include <wpi/raw_ostream.h>
+#include <wpi/util/raw_ostream.hpp>
 
 #include "camera/jpeg_buffer.h"
 #include "localization/position.h"
@@ -18,7 +18,7 @@ namespace logging {
 WPILogWriter::WPILogWriter(
     std::string_view filename,
     const std::vector<control_loop::MessageDescriptor>& publications,
-    const nt::NetworkTableInstance& instance) {
+    const wpi::nt::NetworkTableInstance& instance) {
   std::error_code error;
   log_ = std::make_unique<wpi::log::DataLogWriter>(filename, error);
   if (error) {

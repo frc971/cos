@@ -6,8 +6,8 @@
 #include <string>
 #include <vector>
 
-#include <wpi/DataLogReader.h>
-#include <wpi/MemoryBuffer.h>
+#include <wpi/datalog/DataLogReader.hpp>
+#include <wpi/util/MemoryBuffer.hpp>
 #include <nlohmann/json.hpp>
 
 #include "absl/base/log_severity.h"
