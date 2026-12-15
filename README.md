@@ -8,11 +8,23 @@ the roboRIO.
 
 Use CMake 3.23 or newer, Ninja, and a Jetson Orin build environment with
 C++23 and CUDA C++23 support. CMake needs to find the CUDA Toolkit, JPEG,
-OpenCV, WPILib, Eigen3, NVIDIA VPI, and libuvc. When building against a Jetson
-sysroot, pass your toolchain file to the configure command with
+OpenCV, WPILib (including fields and AprilTag), Eigen3, NVIDIA VPI, and libuvc.
+When building against a Jetson sysroot without a preset, pass the toolchain
+file to the configure command with
 `-DCMAKE_TOOLCHAIN_FILE=/path/to/toolchain.cmake`.
 
-Run from the repository root.
+In the WPILib 2027 builder, run these commands from the repository root.
+The preset uses the toolchain in `../toolchain` and the cached GoogleTest
+and IXWebSocket sources in `../deps/gtest` and `../deps/ix`. The container
+launcher initializes submodules.
+
+```sh
+cmake --preset wpilib-2027
+cmake --build build --parallel 6
+```
+
+For a native Jetson build with all dependencies installed, run the following
+from the repository root.
 
 ```sh
 git submodule update --init --recursive

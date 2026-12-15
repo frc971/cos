@@ -1,0 +1,17 @@
+{
+  "version": 4,
+  "configurePresets": [
+    {
+      "name": "wpilib-2027",
+      "displayName": "WPILib 2027 Jetson SDK",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build",
+      "toolchainFile": "${sourceDir}/../toolchain/toolchain.cmake",
+      "cacheVariables": {
+        "FETCHCONTENT_SOURCE_DIR_GOOGLETEST": "${sourceDir}/../deps/gtest",
+        "FETCHCONTENT_SOURCE_DIR_IXWEBSOCKET": "${sourceDir}/../deps/ix"
+      },
+      "warnings": { "dev": false }
+    }
+  ]
+}
