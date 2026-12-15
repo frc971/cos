@@ -28,6 +28,7 @@
 #include "control_loop/control_loop.h"
 #include "control_loop/rio_clock.h"
 #include "control_loop/thread_pool.h"
+#include "localization/variance_calculator_node.h"
 #include "logging/wpilog_writer.h"
 #include "simulation/simulation_position_sender_node.h"
 #include "streamer/jpeg_buffer_streamer_node.h"
@@ -95,8 +96,11 @@ auto main(int argc, char** argv) -> int {
 
   std::shared_ptr<streamer::PositionEstimateRioStreamerNode> rio_sender;
   if (use_server_offset) {
+    control_loop.RegisterNode(
+        std::make_shared<localization::VarianceCalculatorNode>(
+            "pose", "pose_with_variance"));
     rio_sender = std::make_shared<streamer::PositionEstimateRioStreamerNode>(
-        "pose", "/COS");
+        "pose_with_variance", "/COS");
     control_loop.RegisterNode(rio_sender);
   }
 
