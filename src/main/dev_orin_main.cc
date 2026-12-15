@@ -94,8 +94,8 @@ auto main(int argc, char** argv) -> int {
   control_loop.RegisterNode(solver_node);
 
   auto rio_sender_node =
-      std::make_shared<streamer::PositionEstimateRioStreamerNode>("pose",
-                                                                  "/COS");
+      std::make_shared<streamer::PositionEstimateRioStreamerNode>(
+          "pose_with_variance", "/COS");
   control_loop.RegisterNode(rio_sender_node);
 
   int port = 5801;
