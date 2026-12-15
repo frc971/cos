@@ -1,21 +1,27 @@
 #include "camera/uvc_disk_camera_node.h"
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <wpi/nt/NetworkTableInstance.hpp>
 #include "absl/log/log.h"
 #include "control_loop/rio_clock.h"
 #include "utils/stop.h"
 
 namespace camera {
 
-UVCDiskCameraNode::UVCDiskCameraNode(std::string_view log_path,
-                                     std::string_view output_path,
-                                     double offset)
+UVCDiskCameraNode::UVCDiskCameraNode(
+    std::string_view log_path, std::string_view output_path, double offset,
+    std::optional<std::chrono::nanoseconds> replay_start)
     : publications_({control_loop::MessageDescriptor::Publication<JpegBuffer>(
           output_path)}),
       output_path_(output_path) {
+  const double replay_start_seconds =
+      std::chrono::duration<double>{
+          replay_start.value_or(std::chrono::nanoseconds::zero())}
+          .count();
   for (const auto& entry : std::filesystem::directory_iterator(log_path)) {
     if (!entry.is_regular_file()) {
       continue;
@@ -33,7 +39,8 @@ UVCDiskCameraNode::UVCDiskCameraNode(std::string_view log_path,
       const std::string stem = entry.path().stem().string();
       const double timestamp = std::stod(stem, &parsed_characters);
       if (parsed_characters == stem.size() && std::isfinite(timestamp)) {
-        file_paths_.emplace_back(entry.path(), timestamp);
+        file_paths_.emplace_back(entry.path(),
+                                 timestamp - offset + replay_start_seconds);
       }
     } catch (const std::invalid_argument&) {
     } catch (const std::out_of_range&) {}
@@ -41,17 +48,30 @@ UVCDiskCameraNode::UVCDiskCameraNode(std::string_view log_path,
   std::ranges::sort(file_paths_, {},
                     [](const auto& file) -> auto { return file.second; });
 
-  thread_ = std::jthread([this,
-                          offset](const std::stop_token& stop_token) -> void {
+  thread_ = std::jthread([this, use_server_offset = replay_start.has_value()](
+                             const std::stop_token& stop_token) -> void {
+    const auto playback_time = [use_server_offset] {
+      if (!use_server_offset) return control_loop::RioClock::GetTime();
+      return std::chrono::duration<double>{
+          std::chrono::nanoseconds{wpi::nt::Now()}}.count();
+    };
     for (std::size_t index = 0;
          index < file_paths_.size() && !stop_token.stop_requested(); ++index) {
-      const double replay_timestamp = file_paths_[index].second - offset;
+      const double replay_timestamp = file_paths_[index].second;
       while (!stop_token.stop_requested() &&
-             control_loop::RioClock::GetTime() < replay_timestamp) {
+             playback_time() < replay_timestamp) {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
       }
       if (stop_token.stop_requested()) {
         return;
+      }
+      double capture_timestamp = replay_timestamp;
+      if (use_server_offset) {
+        const auto server_offset = wpi::nt::NetworkTableInstance::GetDefault()
+                                       .GetServerTimeOffset();
+        if (!server_offset) continue;
+        capture_timestamp += std::chrono::duration<double>{
+            std::chrono::nanoseconds{*server_offset}}.count();
       }
       std::ifstream file(file_paths_[index].first,
                          std::ios::binary | std::ios::ate);
@@ -61,8 +81,7 @@ UVCDiskCameraNode::UVCDiskCameraNode(std::string_view log_path,
       }
       const auto size = file.tellg();
       file.seekg(0);
-      auto buffer =
-          std::make_unique<JpegBuffer>(size, replay_timestamp);
+      auto buffer = std::make_unique<JpegBuffer>(size, capture_timestamp);
       file.read(reinterpret_cast<char*>(buffer->ptr), size);
       if (!file) {
         LOG(WARNING) << "Failed to read file: " << file_paths_[index].first;

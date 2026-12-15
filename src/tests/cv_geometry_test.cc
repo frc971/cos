@@ -2,10 +2,10 @@
 
 #include <vector>
 
-#include <frc/geometry/Pose3d.h>
-#include <frc/geometry/Rotation3d.h>
-#include <frc/geometry/Transform3d.h>
-#include <frc/geometry/Translation3d.h>
+#include <wpi/math/geometry/Pose3d.hpp>
+#include <wpi/math/geometry/Rotation3d.hpp>
+#include <wpi/math/geometry/Transform3d.hpp>
+#include <wpi/math/geometry/Translation3d.hpp>
 #include <gtest/gtest.h>
 #include <opencv2/calib3d.hpp>
 #include <opencv2/core.hpp>
@@ -14,11 +14,11 @@ namespace utils {
 namespace {
 
 TEST(CvGeometryTest, Pose3dToCvMatChangesTheEntireTransformBasis) {
-  const frc::Pose3d pose(
-      frc::Translation3d(units::meter_t{1.0}, units::meter_t{2.0},
-                         units::meter_t{3.0}),
-      frc::Rotation3d(units::radian_t{0.2}, units::radian_t{-0.3},
-                      units::radian_t{0.4}));
+  const wpi::math::Pose3d pose(
+      wpi::math::Translation3d(wpi::units::meter_t{1.0}, wpi::units::meter_t{2.0},
+                         wpi::units::meter_t{3.0}),
+      wpi::math::Rotation3d(wpi::units::radian_t{0.2}, wpi::units::radian_t{-0.3},
+                      wpi::units::radian_t{0.4}));
 
   const cv::Matx44d wpi_to_cv = EigenToCvMat(BasisMatrix(Basis::kWpiToCv));
   const cv::Matx44d expected =
@@ -28,11 +28,11 @@ TEST(CvGeometryTest, Pose3dToCvMatChangesTheEntireTransformBasis) {
 }
 
 TEST(CvGeometryTest, Transform3dToCvMatChangesTheEntireTransformBasis) {
-  const frc::Transform3d transform(
-      frc::Translation3d(units::meter_t{1.0}, units::meter_t{2.0},
-                         units::meter_t{3.0}),
-      frc::Rotation3d(units::radian_t{0.2}, units::radian_t{-0.3},
-                      units::radian_t{0.4}));
+  const wpi::math::Transform3d transform(
+      wpi::math::Translation3d(wpi::units::meter_t{1.0}, wpi::units::meter_t{2.0},
+                         wpi::units::meter_t{3.0}),
+      wpi::math::Rotation3d(wpi::units::radian_t{0.2}, wpi::units::radian_t{-0.3},
+                      wpi::units::radian_t{0.4}));
 
   const cv::Matx44d wpi_to_cv = EigenToCvMat(BasisMatrix(Basis::kWpiToCv));
   const cv::Matx44d expected =

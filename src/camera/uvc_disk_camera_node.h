@@ -1,7 +1,9 @@
 #pragma once
 
+#include <chrono>
 #include <filesystem>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -14,8 +16,12 @@ namespace camera {
 
 class UVCDiskCameraNode final : public control_loop::INode {
  public:
-  UVCDiskCameraNode(std::string_view log_path, std::string_view output_path,
-                    double offset);
+  // Subtract the earliest timestamp across the replay cameras from filenames.
+  // With replay_start, schedule frames on the COS clock and stamp them on the
+  // RIO clock.
+  UVCDiskCameraNode(
+      std::string_view log_path, std::string_view output_path, double offset,
+      std::optional<std::chrono::nanoseconds> replay_start = std::nullopt);
   ~UVCDiskCameraNode() override;
   auto CreateCallback()
       -> std::function<void(const control_loop::Context&)> override;

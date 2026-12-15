@@ -18,7 +18,7 @@
 #include <vector>
 
 #include <gtest/gtest.h>
-#include <networktables/GenericEntry.h>
+#include <wpi/nt/GenericEntry.hpp>
 #include <unistd.h>
 
 #include "apriltag/tag_detections.h"
@@ -34,6 +34,8 @@
 
 namespace {
 
+namespace nt = wpi::nt;
+
 enum class State : std::uint8_t { tracking = 7 };
 
 struct NativeFields {
@@ -46,13 +48,13 @@ struct NativeFields {
   std::vector<unsigned> integers{3, 7};
   std::array<float, 2> reals{1.5f, 2.5f};
   std::vector<bool> booleans{true, false};
-  frc::Pose2d pose2d{units::meter_t{1}, units::meter_t{2},
-                     frc::Rotation2d{units::radian_t{0.5}}};
-  frc::Pose3d pose3d{units::meter_t{3}, units::meter_t{4}, units::meter_t{5},
-                     frc::Rotation3d{units::radian_t{0.1}, units::radian_t{0.2},
-                                     units::radian_t{0.3}}};
-  std::vector<frc::Pose2d> poses2d{pose2d, frc::Pose2d{}};
-  std::vector<frc::Pose3d> poses3d{pose3d, frc::Pose3d{}};
+  wpi::math::Pose2d pose2d{wpi::units::meter_t{1}, wpi::units::meter_t{2},
+                     wpi::math::Rotation2d{wpi::units::radian_t{0.5}}};
+  wpi::math::Pose3d pose3d{wpi::units::meter_t{3}, wpi::units::meter_t{4}, wpi::units::meter_t{5},
+                     wpi::math::Rotation3d{wpi::units::radian_t{0.1}, wpi::units::radian_t{0.2},
+                                     wpi::units::radian_t{0.3}}};
+  std::vector<wpi::math::Pose2d> poses2d{pose2d, wpi::math::Pose2d{}};
+  std::vector<wpi::math::Pose3d> poses3d{pose3d, wpi::math::Pose3d{}};
   std::chrono::milliseconds duration{25};
   State enumeration = State::tracking;
   long double extended = 3.5;
@@ -75,16 +77,16 @@ using ExpectedTopics = std::unordered_map<std::string, ExpectedTopic>;
 
 template <typename T>
 auto StructValue(const T& value) -> nt::Value {
-  std::vector<std::uint8_t> bytes(wpi::GetStructSize<T>());
-  wpi::PackStruct(bytes, value);
+  std::vector<std::uint8_t> bytes(wpi::util::GetStructSize<T>());
+  wpi::util::PackStruct(bytes, value);
   return nt::Value::MakeRaw(std::move(bytes));
 }
 
 template <typename T>
 auto StructArrayValue(const std::vector<T>& values) -> nt::Value {
-  std::vector<std::uint8_t> bytes(values.size() * wpi::GetStructSize<T>());
+  std::vector<std::uint8_t> bytes(values.size() * wpi::util::GetStructSize<T>());
   for (std::size_t i = 0; i < values.size(); ++i) {
-    wpi::PackStruct(std::span(bytes).subspan(i * wpi::GetStructSize<T>()),
+    wpi::util::PackStruct(std::span(bytes).subspan(i * wpi::util::GetStructSize<T>()),
                     values[i]);
   }
   return nt::Value::MakeRaw(std::move(bytes));
@@ -211,19 +213,19 @@ TEST_F(NetworkTablesFieldsTest,
     writer.Log(context);
     CheckValues(expected);  // Identical samples must remain retrievable.
   }
-  EXPECT_EQ(instance_.GetStructTopic<frc::Pose2d>("/COS/native/pose2d")
+  EXPECT_EQ(instance_.GetStructTopic<wpi::math::Pose2d>("/COS/native/pose2d")
                 .Subscribe({})
                 .Get(),
             sample.pose2d);
-  EXPECT_EQ(instance_.GetStructTopic<frc::Pose3d>("/COS/native/pose3d")
+  EXPECT_EQ(instance_.GetStructTopic<wpi::math::Pose3d>("/COS/native/pose3d")
                 .Subscribe({})
                 .Get(),
             sample.pose3d);
-  EXPECT_EQ(instance_.GetStructArrayTopic<frc::Pose2d>("/COS/native/poses2d")
+  EXPECT_EQ(instance_.GetStructArrayTopic<wpi::math::Pose2d>("/COS/native/poses2d")
                 .Subscribe({})
                 .Get(),
             sample.poses2d);
-  EXPECT_EQ(instance_.GetStructArrayTopic<frc::Pose3d>("/COS/native/poses3d")
+  EXPECT_EQ(instance_.GetStructArrayTopic<wpi::math::Pose3d>("/COS/native/poses3d")
                 .Subscribe({})
                 .Get(),
             sample.poses3d);
@@ -239,8 +241,8 @@ TEST_F(NetworkTablesFieldsTest,
 
 TEST_F(NetworkTablesFieldsTest,
        FinalPoseUsesOneCanonicalRepresentationForNTAndWPILog) {
-  const frc::Pose3d pose{units::meter_t{1}, units::meter_t{2},
-                         units::meter_t{3}, frc::Rotation3d{}};
+  const wpi::math::Pose3d pose{wpi::units::meter_t{1}, wpi::units::meter_t{2},
+                         wpi::units::meter_t{3}, wpi::math::Rotation3d{}};
   const ExpectedTopics expected{
       {"pose_with_variance/pose",
        {.type = "struct:Pose3d", .value = StructValue(pose)}},
@@ -290,9 +292,9 @@ TEST_F(NetworkTablesFieldsTest,
       EXPECT_TRUE(written.insert(name).second) << name;
       const auto value = instance_.GetTopic(name).GenericSubscribe().Get();
       EXPECT_EQ(record.GetTimestamp(), value.time());
-      EXPECT_EQ(value.time(), 12'500'000);
+      EXPECT_EQ(value.time(), 12'500'000'000);
       if (name.ends_with("/pose")) {
-        EXPECT_EQ(wpi::UnpackStruct<frc::Pose3d>(record.GetRaw()), pose);
+        EXPECT_EQ(wpi::util::UnpackStruct<wpi::math::Pose3d>(record.GetRaw()), pose);
       } else if (name.ends_with("/variance") || name.ends_with("/timestamp")) {
         double sample = 0;
         ASSERT_TRUE(record.GetDouble(&sample));
@@ -328,7 +330,7 @@ TEST_F(NetworkTablesFieldsTest, UsesImageTimeAndFallsBackWithoutValidImages) {
     const auto value = subscriber.GetAtomic();
     EXPECT_EQ(value.value, i + 1);
     if (i == 1) {
-      EXPECT_EQ(value.time, 14'000'000);
+      EXPECT_EQ(value.time, 14'000'000'000);
     } else if (i == 0) {
       EXPECT_EQ(value.time, 1);
     } else {
@@ -352,9 +354,9 @@ TEST_F(NetworkTablesFieldsTest,
       T populated{};
       if constexpr (std::is_same_v<T, std::string>)
         populated = "present";
-      else if constexpr (std::is_same_v<T, frc::Pose3d>) {
-        populated = frc::Pose3d{units::meter_t{1}, units::meter_t{2},
-                                units::meter_t{3}, frc::Rotation3d{}};
+      else if constexpr (std::is_same_v<T, wpi::math::Pose3d>) {
+        populated = wpi::math::Pose3d{wpi::units::meter_t{1}, wpi::units::meter_t{2},
+                                wpi::units::meter_t{3}, wpi::math::Rotation3d{}};
       } else
         populated = static_cast<T>(1);
       const T expected_value = present ? populated : T{};
@@ -362,7 +364,7 @@ TEST_F(NetworkTablesFieldsTest,
       if constexpr (std::is_same_v<T, std::string>)
         value = {.type = "string",
                  .value = nt::Value::MakeString(expected_value)};
-      else if constexpr (std::is_same_v<T, frc::Pose3d>)
+      else if constexpr (std::is_same_v<T, wpi::math::Pose3d>)
         value = {.type = "struct:Pose3d", .value = StructValue(expected_value)};
       else if constexpr (std::is_same_v<T, bool>)
         value = {.type = "boolean",
@@ -408,7 +410,7 @@ TEST_F(NetworkTablesFieldsTest,
                  int, unsigned int, long, unsigned long, long long,
                  unsigned long long, wchar_t, char8_t, char16_t, char32_t,
                  float, double, long double, State, std::string,
-                 frc::Pose3d>{});
+                 wpi::math::Pose3d>{});
 }
 
 void AddSolverTopics(ExpectedTopics& expected, const std::string& prefix,
@@ -465,12 +467,12 @@ TEST_F(NetworkTablesFieldsTest,
           control_loop::LatencyMessage>("decode/camera1/latency")};
   auto writer = std::make_shared<logging::WPILogWriter>(
       path_.string(), publications, instance_);
-  const frc::Pose3d left_pose{
-      units::meter_t{1}, units::meter_t{2}, units::meter_t{3},
-      frc::Rotation3d{units::radian_t{0.1}, units::radian_t{0.2},
-                      units::radian_t{0.3}}};
-  const frc::Pose3d right_pose{units::meter_t{4}, units::meter_t{5},
-                               units::meter_t{6}, frc::Rotation3d{}};
+  const wpi::math::Pose3d left_pose{
+      wpi::units::meter_t{1}, wpi::units::meter_t{2}, wpi::units::meter_t{3},
+      wpi::math::Rotation3d{wpi::units::radian_t{0.1}, wpi::units::radian_t{0.2},
+                      wpi::units::radian_t{0.3}}};
+  const wpi::math::Pose3d right_pose{wpi::units::meter_t{4}, wpi::units::meter_t{5},
+                               wpi::units::meter_t{6}, wpi::math::Rotation3d{}};
   const localization::SolverEstimate primary{.tag_ids = {1, 2},
                                              .distances = {3.5, 4.5},
                                              .pose = left_pose,
@@ -644,7 +646,7 @@ TEST_F(NetworkTablesFieldsTest,
       const bool has_own_timestamp = name.starts_with("camera/jpeg/") ||
                                     name.starts_with("localization/");
       EXPECT_EQ(subscribers_.at(name).Get().time(),
-                has_own_timestamp ? 12'500'000 : 14'250'000) << name;
+                has_own_timestamp ? 12'500'000'000 : 14'250'000'000) << name;
     }
   }
   // Image payloads, pointers, detection vectors and corner arrays are omitted.

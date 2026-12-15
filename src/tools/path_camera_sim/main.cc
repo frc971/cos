@@ -14,14 +14,14 @@
 #include <Eigen/LU>
 #include <absl/flags/flag.h>
 #include <absl/flags/parse.h>
-#include <frc/geometry/Pose3d.h>
-#include <frc/geometry/Rotation3d.h>
+#include <wpi/math/geometry/Pose3d.hpp>
+#include <wpi/math/geometry/Rotation3d.hpp>
 #include <nlohmann/json.hpp>
 #include <opencv2/calib3d.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
-#include <units/angle.h>
-#include <units/length.h>
+#include <wpi/units/angle.hpp>
+#include <wpi/units/length.hpp>
 
 #include "camera/camera_config.h"
 #include "tools/path_camera_sim/field_renderer.h"
@@ -78,7 +78,7 @@ auto ReadFuelClusters(const nlohmann::json& document)
   return clusters;
 }
 
-auto ReadPose(const nlohmann::json& item) -> frc::Pose3d {
+auto ReadPose(const nlohmann::json& item) -> wpi::math::Pose3d {
   const auto& translation = item.at("translation_m");
   if (!translation.is_array() ||
       (translation.size() != 2 && translation.size() != 3)) {
@@ -105,16 +105,16 @@ auto ReadPose(const nlohmann::json& item) -> frc::Pose3d {
       !std::isfinite(roll) || !std::isfinite(pitch) || !std::isfinite(yaw)) {
     throw std::runtime_error("Pose contains a non-finite value");
   }
-  return frc::Pose3d(units::meter_t{x}, units::meter_t{y}, units::meter_t{z},
-                     frc::Rotation3d(units::radian_t{roll},
-                                     units::radian_t{pitch},
-                                     units::radian_t{yaw}));
+  return wpi::math::Pose3d(wpi::units::meter_t{x}, wpi::units::meter_t{y}, wpi::units::meter_t{z},
+                     wpi::math::Rotation3d(wpi::units::radian_t{roll},
+                                     wpi::units::radian_t{pitch},
+                                     wpi::units::radian_t{yaw}));
 }
 
-auto CameraWorldToOpenCv(const frc::Pose3d& robot_pose,
-                         const frc::Transform3d& camera_to_robot)
+auto CameraWorldToOpenCv(const wpi::math::Pose3d& robot_pose,
+                         const wpi::math::Transform3d& camera_to_robot)
     -> Eigen::Matrix4d {
-  const frc::Pose3d camera_pose =
+  const wpi::math::Pose3d camera_pose =
       robot_pose.TransformBy(camera_to_robot.Inverse());
   Eigen::Matrix4d wpilib_to_opencv = Eigen::Matrix4d::Zero();
   wpilib_to_opencv(0, 1) = -1.0;
@@ -173,7 +173,7 @@ void Run() {
     throw std::runtime_error("Camera image dimensions must be positive");
   }
   const cv::Matx33d camera_matrix = intrinsics.ToMatrix();
-  const auto camera_to_robot = extrinsics.ToCameraToRobot<frc::Transform3d>();
+  const auto camera_to_robot = extrinsics.ToCameraToRobot<wpi::math::Transform3d>();
   const auto pose_document = ReadJson(poses_path);
   const auto& poses = pose_document.is_array() ? pose_document
                                                : pose_document.at("poses");
@@ -246,7 +246,7 @@ void Run() {
     }
     for (size_t index = 0; index < poses.size(); ++index) {
       const auto& item = poses.at(index);
-      const frc::Pose3d pose = ReadPose(item);
+      const wpi::math::Pose3d pose = ReadPose(item);
       cv::Mat image = renderer.Render(CameraWorldToOpenCv(pose, camera_to_robot));
       if (!map_x.empty()) {
         cv::Mat distorted;

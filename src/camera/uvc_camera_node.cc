@@ -7,7 +7,6 @@
 #include <cmath>
 #include <cstdint>
 
-#include <wpi/timestamp.h>
 
 namespace camera {
 namespace {

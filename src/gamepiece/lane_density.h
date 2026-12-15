@@ -1,7 +1,7 @@
 #pragma once
 #include <array>
 
-#include <frc/geometry/Pose3d.h>
+#include <wpi/math/geometry/Pose3d.hpp>
 #include <opencv2/core/mat.hpp>
 
 #include "camera/camera_config.h"
@@ -32,10 +32,10 @@ class LaneDensityTracker {
 
   LaneDensityTracker(const camera::Intrinsics& intrinsics,
                      const camera::Extrinsics& extrinsics);
-  auto GetImageLaneBoundaries(const frc::Pose3d& robot_pose)
+  auto GetImageLaneBoundaries(const wpi::math::Pose3d& robot_pose)
       -> std::array<image_lane_segment_t, 2 * num_lanes + 1>;
   auto GetLaneDensities(const cv::Mat& color_image,
-                       const frc::Pose3d& robot_pose)
+                       const wpi::math::Pose3d& robot_pose)
       -> std::array<float, 2 * num_lanes>;
 
  private:

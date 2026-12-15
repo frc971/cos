@@ -2,7 +2,7 @@
 
 #include <nlohmann/json.hpp>
 #include <opencv2/core/matx.hpp>
-#include <frc/geometry/Transform3d.h>
+#include <wpi/math/geometry/Transform3d.hpp>
 
 namespace utils {
 
@@ -11,6 +11,6 @@ auto DistortionCoefficientsFromJson(const nlohmann::json& intrinsics)
     -> cv::Vec<double, 5>;
 // JSON rotations are in degrees; the returned transform uses radians.
 auto ExtrinsicsJsonToCameraToRobot(const nlohmann::json& extrinsics)
-    -> frc::Transform3d;
+    -> wpi::math::Transform3d;
 
 }  // namespace utils

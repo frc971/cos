@@ -17,12 +17,10 @@ class SingleTagRotationTest : public ::testing::Test {
       "/root/constants/second_bot/front_camera.json"};
   camera::Intrinsics intrinsics_{config_path};
   camera::Extrinsics extrinsics_{config_path};
-  frc::AprilTagFieldLayout layout_{
+  wpi::fields::Field layout_{
+      "Test Field", "", "", std::nullopt, 20_m, 10_m, "FRC",
       {{.ID = 10,
-        .pose = frc::Pose3d{0_m, 0_m, 0_m,
-                            frc::Rotation3d{0_rad, 0_rad, -90_deg}}}},
-      20_m,
-      10_m};
+        .pose = {0_m, 0_m, 0_m, wpi::math::Rotation3d{0_rad, 0_rad, -90_deg}}}}};
   localization::SquareSolverNode square_{"detections", "candidates",
                                          intrinsics_, extrinsics_, layout_};
   localization::UnambiguousSolverNode solver_{"pose", layout_};
@@ -70,7 +68,7 @@ TEST_F(SingleTagRotationTest, ClearImageEvidenceOverridesMirroredPreviousPose) {
   EXPECT_FALSE(estimate->pos2.has_value());
   const auto pose = solver_.Solve({&*estimate}, false);
   ASSERT_TRUE(pose.has_value());
-  EXPECT_NEAR(units::degree_t{pose->pose.Rotation().Z()}.value(), 135, 0.01);
+  EXPECT_NEAR(wpi::units::degree_t{pose->pose.Rotation().Z()}.value(), 135, 0.01);
 }
 
 TEST_F(SingleTagRotationTest, YawContinuesThroughNinetyInBothDirections) {
@@ -84,7 +82,7 @@ TEST_F(SingleTagRotationTest, YawContinuesThroughNinetyInBothDirections) {
       ASSERT_TRUE(estimate.has_value());
       const auto pose = solver.Solve({&*estimate}, false);
       ASSERT_TRUE(pose.has_value());
-      EXPECT_NEAR(units::degree_t{pose->pose.Rotation().Z()}.value(), yaw, 0.1)
+      EXPECT_NEAR(wpi::units::degree_t{pose->pose.Rotation().Z()}.value(), yaw, 0.1)
           << "direction=" << direction << " requested yaw=" << yaw;
     }
   }

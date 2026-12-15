@@ -133,6 +133,7 @@ target_link_libraries(cos.uvc_disk_camera_node
     cos::control_loop
     cos::rio_clock
     cos::stop
+    ntcore
 )
 
 add_library(cos.get_earliest_timestamp)

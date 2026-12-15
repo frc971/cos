@@ -4,19 +4,20 @@
 
 #include "absl/log/log.h"
 
-#include <networktables/BooleanTopic.h>
-#include <networktables/NetworkTableInstance.h>
-#include <networktables/StringTopic.h>
+#include <wpi/nt/BooleanTopic.hpp>
+#include <wpi/nt/NetworkTableInstance.hpp>
+#include <wpi/nt/StringTopic.hpp>
 #include <chrono>
 #include <filesystem>
 #include <mutex>
+#include <string>
 #include <thread>
 
 namespace control_loop {
 namespace {
 // Publishes logname such as log32 to networktables so we can easily find match logs
 void PublishLogName(const std::string& path) {
-  static auto log_name_publisher = nt::NetworkTableInstance::GetDefault()
+  static auto log_name_publisher = wpi::nt::NetworkTableInstance::GetDefault()
                                        .GetTable("COS")
                                        ->GetStringTopic("LogName")
                                        .Publish();
@@ -25,7 +26,7 @@ void PublishLogName(const std::string& path) {
 }  // namespace
 
 auto ShouldLogImages() -> bool {
-  const auto instance = nt::NetworkTableInstance::GetDefault();
+  const auto instance = wpi::nt::NetworkTableInstance::GetDefault();
   static auto enabled =
       instance.GetBooleanTopic("/AdvantageKit/DriverStation/Enabled")
           .Subscribe(false, {.sendAll = true});
@@ -55,11 +56,11 @@ auto GetLogPath() -> const std::string& {
 }
 
 void StartNetworktables(int team_number) {
-  nt::NetworkTableInstance inst = nt::NetworkTableInstance::GetDefault();
+  wpi::nt::NetworkTableInstance inst = wpi::nt::NetworkTableInstance::GetDefault();
   inst.StopServer();
   inst.StopClient();
-  inst.StartClient4("orin_localization");
-  inst.SetServerTeam(team_number);
+  inst.StartClient("orin_localization");
+  inst.SetServerTeam(std::to_string(team_number));
   inst.StartDSClient();
   const std::string& log_path = GetLogPath();
   LOG(INFO) << "Log path: " << log_path;
@@ -80,7 +81,7 @@ void StartNetworktables(int team_number) {
 }
 
 void StartNetworktablesAsHost() {
-  nt::NetworkTableInstance inst = nt::NetworkTableInstance::GetDefault();
+  wpi::nt::NetworkTableInstance inst = wpi::nt::NetworkTableInstance::GetDefault();
   inst.StopLocal();
   inst.StopClient();
   inst.StartServer("orin_localization");

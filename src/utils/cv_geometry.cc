@@ -5,9 +5,9 @@
 #include <numbers>
 
 #include <opencv2/calib3d.hpp>
-#include <frc/apriltag/AprilTagFieldLayout.h>
-#include <frc/geometry/Rotation3d.h>
-#include <frc/geometry/Translation3d.h>
+#include <wpi/fields/Field.hpp>
+#include <wpi/math/geometry/Rotation3d.hpp>
+#include <wpi/math/geometry/Translation3d.hpp>
 
 namespace utils {
 
@@ -54,19 +54,19 @@ auto BasisMatrix(Basis basis) -> Eigen::Matrix4d {
 }
 
 auto ConvertOpencvTransformationMatrixToWpilibPose(const cv::Matx44d& matrix)
-    -> frc::Pose3d {
+    -> wpi::math::Pose3d {
   const cv::Matx33d rotation = matrix.get_minor<3, 3>(0, 0);
   cv::Vec3d tvec{matrix(0, 3), matrix(1, 3), matrix(2, 3)};
   cv::Vec3d rvec;
   cv::Rodrigues(rotation, rvec);
   ConvertOpencvCoordinateToWpilib(tvec);
   ConvertOpencvCoordinateToWpilib(rvec);
-  return frc::Pose3d(CvMatToEigen(MakeTransform(rvec, tvec)));
+  return wpi::math::Pose3d(CvMatToEigen(MakeTransform(rvec, tvec)));
 }
 
 auto ComputeRobotPose(const cv::Vec3d& tvec, const cv::Vec3d& rvec, int tag_id,
-                      const frc::AprilTagFieldLayout& layout,
-                      const cv::Matx44d& camera_to_robot) -> frc::Pose3d {
+                      const wpi::fields::Field& layout,
+                      const cv::Matx44d& camera_to_robot) -> wpi::math::Pose3d {
   const cv::Matx44d camera_to_tag = MakeTransform(rvec, tvec);
   cv::Matx44d tag_to_camera = camera_to_tag.inv();
   ChangeBasis(tag_to_camera, Basis::kCvToWpi);
@@ -79,16 +79,16 @@ auto ComputeRobotPose(const cv::Vec3d& tvec, const cv::Vec3d& rvec, int tag_id,
       EigenToCvMat(layout.GetTagPose(tag_id).value().ToMatrix());
   const cv::Matx44d field_to_robot =
       field_to_tag * rotate_yaw_wpilib * tag_to_camera * camera_to_robot;
-  return frc::Pose3d{CvMatToEigen(field_to_robot)};
+  return wpi::math::Pose3d{CvMatToEigen(field_to_robot)};
 }
 
-auto Pose3dToCvMat(frc::Pose3d pose) -> cv::Matx44d {
+auto Pose3dToCvMat(wpi::math::Pose3d pose) -> cv::Matx44d {
   cv::Matx44d matrix = EigenToCvMat(pose.ToMatrix());
   ChangeBasis(matrix, Basis::kWpiToCv);
   return matrix;
 }
 
-auto Transform3dToCvMat(frc::Transform3d transform) -> cv::Matx44d {
+auto Transform3dToCvMat(wpi::math::Transform3d transform) -> cv::Matx44d {
   cv::Matx44d matrix = EigenToCvMat(transform.ToMatrix());
   ChangeBasis(matrix, Basis::kWpiToCv);
   return matrix;
