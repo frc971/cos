@@ -27,8 +27,7 @@ target_sources(cos.position_estimate_rio_streamer_node
     FILES
       position_estimate_rio_streamer_node.h
 )
-target_link_libraries(cos.position_estimate_rio_streamer_node PUBLIC
-  absl::log
-  wpilibc
-  ntcore
+target_link_libraries(cos.position_estimate_rio_streamer_node
+  PUBLIC ntcore
+  PRIVATE cos::logging_types
 )

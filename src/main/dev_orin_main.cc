@@ -45,7 +45,7 @@ void AddCameraPipeline(
       jpeg_channel, camera::UVCCameraConfig{config_path});
   uvc_camera_node->Start();
   control_loop.RegisterDependencyNode(uvc_camera_node);
-  rio_sender_node->AddCamera(*uvc_camera_node);
+  rio_sender_node->AddCameraTimestamp(jpeg_channel);
 
   auto jpeg_buffer_streamer_node =
       std::make_shared<streamer::JpegBufferStreamerNode>(
@@ -94,8 +94,8 @@ auto main(int argc, char** argv) -> int {
   control_loop.RegisterNode(solver_node);
 
   auto rio_sender_node =
-      std::make_shared<streamer::PositionEstimateRioStreamerNode>("pose",
-                                                                  "/COS");
+      std::make_shared<streamer::PositionEstimateRioStreamerNode>(
+          "pose_with_variance", "/COS");
   control_loop.RegisterNode(rio_sender_node);
 
   int port = 5801;
