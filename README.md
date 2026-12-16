@@ -239,3 +239,14 @@ The checked-in [Second Bot service](systemd/second-bot.service) runs
 `/root/main/second_bot_main --nopva_detection --max_context=2`.
 On shutdown, the executable stops the control loop first, then drains and joins
 the worker pool.
+
+### Localization replay
+
+Replay a recording with `unambiguous_solver_node_test --log_path=PATH`.
+Add `--nt_server=ROBOT_HOST` to publish localization estimates with variance
+to a robot simulation. Use `--nt_port` if its NetworkTables server listens
+on a port other than 5810. Replay waits for the connection before it starts.
+
+Frame timing follows the intervals in the recording. Each JPEG carries the
+capture time from its filename, and the timestamp in `/COS/PositionEstimate`
+is the mean of the available JPEG capture times from the recording.

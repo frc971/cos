@@ -4,9 +4,11 @@
 #include <cstdlib>
 #include <filesystem>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <wpi/datalog/DataLogReader.hpp>
+#include <wpi/nt/NetworkTableInstance.hpp>
 #include <wpi/util/MemoryBuffer.hpp>
 #include <nlohmann/json.hpp>
 
@@ -23,9 +25,11 @@
 #include "control_loop/control_loop.h"
 #include "control_loop/rio_clock.h"
 #include "control_loop/thread_pool.h"
+#include "localization/variance_calculator_node.h"
 #include "logging/wpilog_writer.h"
 #include "simulation/simulation_position_sender_node.h"
 #include "streamer/jpeg_buffer_streamer_node.h"
+#include "streamer/position_estimate_rio_streamer_node.h"
 #include "utils/stop.h"
 
 using namespace std::chrono_literals;
@@ -38,12 +42,29 @@ ABSL_FLAG(std::string, wpilog_path,                     // NOLINT
 ABSL_FLAG(  // NOLINT
     std::string, log_path, "/cos-logs/second_bot/chezychamps",       // NOLINT
     "Directory containing front, left, and right camera replays.");  // NOLINT
+ABSL_FLAG(std::string, nt_server, "",  // NOLINT
+          "Optional hostname of the robot simulation's NetworkTables server.");
+ABSL_FLAG(unsigned int, nt_port, wpi::nt::NetworkTableInstance::DEFAULT_PORT,
+          "NetworkTables server port used with --nt_server.");
 
 auto main(int argc, char** argv) -> int {
   absl::ParseCommandLine(argc, argv);
   absl::InitializeLog();
   absl::SetStderrThreshold(absl::LogSeverityAtLeast::kInfo);
   stop::RegisterHandler();
+  const auto nt_server = absl::GetFlag(FLAGS_nt_server);
+  if (!nt_server.empty()) {
+    auto instance = wpi::nt::NetworkTableInstance::GetDefault();
+    instance.SetServer(nt_server, absl::GetFlag(FLAGS_nt_port));
+    instance.StartClient("cos_localization_replay");
+    LOG(INFO) << "Waiting for NetworkTables connection to " << nt_server;
+    while (!instance.IsConnected() && !stop::StopRequested()) {
+      std::this_thread::sleep_for(20ms);
+    }
+    if (stop::StopRequested()) {
+      return EXIT_SUCCESS;
+    }
+  }
   control_loop::RioClock::EnableSimulation();
 
   control_loop::ControlLoop control_loop(1ms);
@@ -69,6 +90,16 @@ auto main(int argc, char** argv) -> int {
         }
       });
   control_loop.RegisterNode(solver_node);
+
+  std::shared_ptr<streamer::PositionEstimateRioStreamerNode> rio_sender;
+  if (!nt_server.empty()) {
+    control_loop.RegisterNode(
+        std::make_shared<localization::VarianceCalculatorNode>(
+            "pose", "pose_with_variance"));
+    rio_sender = std::make_shared<streamer::PositionEstimateRioStreamerNode>(
+        "pose_with_variance", "/COS");
+    control_loop.RegisterNode(rio_sender);
+  }
 
   const std::array<std::string_view, 3> camera_names = {"front", "left",
                                                         "right"};
@@ -104,6 +135,9 @@ auto main(int argc, char** argv) -> int {
         prefix + "/hardware_apriltag_detections:latency");
 
     solver_node->AddCameraTimestamp(jpeg_channel);
+    if (rio_sender) {
+      rio_sender->AddCameraTimestamp(jpeg_channel);
+    }
     solver_node->AddCamera(detections_channel, camera::Intrinsics{config_path},
                            camera::Extrinsics{config_path}, control_loop);
   }
