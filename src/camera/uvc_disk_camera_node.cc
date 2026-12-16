@@ -1,6 +1,7 @@
 #include "camera/uvc_disk_camera_node.h"
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -11,8 +12,8 @@
 namespace camera {
 
 UVCDiskCameraNode::UVCDiskCameraNode(std::string_view log_path,
-                                     std::string_view output_path,
-                                     double offset)
+                                   std::string_view output_path,
+                                   double earliest_timestamp)
     : publications_({control_loop::MessageDescriptor::Publication<JpegBuffer>(
           output_path)}),
       output_path_(output_path) {
@@ -41,31 +42,28 @@ UVCDiskCameraNode::UVCDiskCameraNode(std::string_view log_path,
   std::ranges::sort(file_paths_, {},
                     [](const auto& file) -> auto { return file.second; });
 
-  thread_ = std::jthread([this,
-                          offset](const std::stop_token& stop_token) -> void {
-    for (std::size_t index = 0;
-         index < file_paths_.size() && !stop_token.stop_requested(); ++index) {
-      const double replay_timestamp = file_paths_[index].second - offset;
+  thread_ = std::jthread([this, earliest_timestamp](
+                             const std::stop_token& stop_token) -> void {
+    for (const auto& [path, recorded_timestamp] : file_paths_) {
+      const double playback_time = recorded_timestamp - earliest_timestamp;
       while (!stop_token.stop_requested() &&
-             control_loop::RioClock::GetTime() < replay_timestamp) {
+             control_loop::RioClock::GetTime() < playback_time) {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
       }
       if (stop_token.stop_requested()) {
         return;
       }
-      std::ifstream file(file_paths_[index].first,
-                         std::ios::binary | std::ios::ate);
+      std::ifstream file(path, std::ios::binary | std::ios::ate);
       if (!file) {
-        LOG(WARNING) << "Failed to read file: " << file_paths_[index].first;
+        LOG(WARNING) << "Failed to read file: " << path;
         continue;
       }
       const auto size = file.tellg();
       file.seekg(0);
-      auto buffer =
-          std::make_unique<JpegBuffer>(size, replay_timestamp);
+      auto buffer = std::make_unique<JpegBuffer>(size, recorded_timestamp);
       file.read(reinterpret_cast<char*>(buffer->ptr), size);
       if (!file) {
-        LOG(WARNING) << "Failed to read file: " << file_paths_[index].first;
+        LOG(WARNING) << "Failed to read file: " << path;
         continue;
       }
       {

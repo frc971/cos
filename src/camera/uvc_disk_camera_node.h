@@ -14,8 +14,10 @@ namespace camera {
 
 class UVCDiskCameraNode final : public control_loop::INode {
  public:
+  // Use the earliest recorded timestamp across cameras to schedule playback.
+  // Each buffer carries its original recording timestamp.
   UVCDiskCameraNode(std::string_view log_path, std::string_view output_path,
-                    double offset);
+                    double earliest_timestamp);
   ~UVCDiskCameraNode() override;
   auto CreateCallback()
       -> std::function<void(const control_loop::Context&)> override;
