@@ -10,7 +10,6 @@
 #include "camera/nvjpeg_decode_node.h"
 #include "camera/uvc_disk_camera_node.h"
 #include "control_loop/control_loop.h"
-#include "control_loop/rio_clock.h"
 #include "control_loop/thread_pool.h"
 #include "localization/multi_tag_solver_node.h"
 #include "streamer/jpeg_buffer_streamer_node.h"
@@ -38,7 +37,6 @@ auto main(int argc, char** argv) -> int {
   const std::string log_path = "/cos-logs/log60/left";
 
   {
-    control_loop::RioClock::EnableSimulation();
     auto disk_camera_node = std::make_shared<camera::UVCDiskCameraNode>(
         log_path, "jpeg_buffer", camera::GetEarliestTimestamp(log_path));
     control_loop.RegisterDependencyNode(disk_camera_node);

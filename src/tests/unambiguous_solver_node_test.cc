@@ -1,8 +1,11 @@
 #include "localization/unambiguous_solver_node.h"
 
 #include <array>
+#include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -57,15 +60,7 @@ auto main(int argc, char** argv) -> int {
     auto instance = wpi::nt::NetworkTableInstance::GetDefault();
     instance.SetServer(nt_server, absl::GetFlag(FLAGS_nt_port));
     instance.StartClient("cos_localization_replay");
-    LOG(INFO) << "Waiting for NetworkTables connection to " << nt_server;
-    while (!instance.IsConnected() && !stop::StopRequested()) {
-      std::this_thread::sleep_for(20ms);
-    }
-    if (stop::StopRequested()) {
-      return EXIT_SUCCESS;
-    }
   }
-  control_loop::RioClock::EnableSimulation();
 
   control_loop::ControlLoop control_loop(1ms);
   const std::string wpilog_path = absl::GetFlag(FLAGS_wpilog_path);
@@ -103,6 +98,24 @@ auto main(int argc, char** argv) -> int {
 
   const std::array<std::string_view, 3> camera_names = {"front", "left",
                                                         "right"};
+  auto playback_start = std::chrono::steady_clock::now();
+  std::optional<double> server_start;
+  if (!nt_server.empty()) {
+    LOG(INFO) << "Waiting for NetworkTables clock synchronization with "
+              << nt_server;
+    while (!stop::StopRequested()) {
+      playback_start = std::chrono::steady_clock::now();
+      const double time = control_loop::RioClock::GetTime();
+      if (std::isfinite(time)) {
+        server_start = time;
+        break;
+      }
+      std::this_thread::sleep_for(20ms);
+    }
+    if (stop::StopRequested()) {
+      return EXIT_SUCCESS;
+    }
+  }
   for (std::size_t i = 0; i < camera_names.size(); ++i) {
     const std::string name(camera_names[i]);
     const std::string prefix = "second_bot_" + name;
@@ -114,7 +127,8 @@ auto main(int argc, char** argv) -> int {
         "/root/constants/second_bot/" + name + "_camera.json";
 
     auto disk_camera_node = std::make_shared<camera::UVCDiskCameraNode>(
-        replay_paths[i], jpeg_channel, replay_offset);
+        replay_paths[i], jpeg_channel, replay_offset, playback_start,
+        server_start);
     control_loop.RegisterDependencyNode(disk_camera_node);
 
     auto jpeg_buffer_streamer_node =

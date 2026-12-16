@@ -5,7 +5,6 @@
 #include "camera/get_earliest_timestamp.h"
 #include "camera/uvc_disk_camera_node.h"
 #include "control_loop/control_loop.h"
-#include "control_loop/rio_clock.h"
 #include "streamer/jpeg_buffer_streamer_node.h"
 #include "utils/stop.h"
 
@@ -22,7 +21,6 @@ auto main(int argc, char* argv[]) -> int {
 
   CHECK(absl::GetFlag(FLAGS_log_path) != "");
   stop::RegisterHandler();
-  control_loop::RioClock::EnableSimulation();
 
   control_loop::ControlLoop control_loop(15ms);
 

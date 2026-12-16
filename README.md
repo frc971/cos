@@ -245,8 +245,9 @@ the worker pool.
 Replay a recording with `unambiguous_solver_node_test --log_path=PATH`.
 Add `--nt_server=ROBOT_HOST` to publish localization estimates with variance
 to a robot simulation. Use `--nt_port` if its NetworkTables server listens
-on a port other than 5810. Replay waits for the connection before it starts.
+on a port other than 5810. Replay waits for the server clock to synchronize.
 
-Frame timing follows the intervals in the recording. Each JPEG carries the
-capture time from its filename, and the timestamp in `/COS/PositionEstimate`
-is the mean of the available JPEG capture times from the recording.
+Replay preserves the intervals between frames. Standalone replay uses the
+capture times from the JPEG filenames. With `--nt_server`, the first recorded
+timestamp maps to the server time at playback start, so the published
+`/COS/PositionEstimate` timestamp depends on when replay starts.

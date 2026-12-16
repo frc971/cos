@@ -1,7 +1,9 @@
 #pragma once
 
+#include <chrono>
 #include <filesystem>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -14,10 +16,14 @@ namespace camera {
 
 class UVCDiskCameraNode final : public control_loop::INode {
  public:
-  // Use the earliest recorded timestamp across cameras to schedule playback.
-  // Each buffer carries its original recording timestamp.
-  UVCDiskCameraNode(std::string_view log_path, std::string_view output_path,
-                    double earliest_timestamp);
+  // Share the earliest timestamp and playback start across cameras.
+  // If supplied, server_start is the server time at playback_start.
+  UVCDiskCameraNode(
+      std::string_view log_path, std::string_view output_path,
+      double earliest_timestamp,
+      std::chrono::steady_clock::time_point playback_start =
+          std::chrono::steady_clock::now(),
+      std::optional<double> server_start = std::nullopt);
   ~UVCDiskCameraNode() override;
   auto CreateCallback()
       -> std::function<void(const control_loop::Context&)> override;

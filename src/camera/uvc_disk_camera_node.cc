@@ -6,14 +6,15 @@
 #include <filesystem>
 #include <fstream>
 #include "absl/log/log.h"
-#include "control_loop/rio_clock.h"
 #include "utils/stop.h"
 
 namespace camera {
 
-UVCDiskCameraNode::UVCDiskCameraNode(std::string_view log_path,
-                                   std::string_view output_path,
-                                   double earliest_timestamp)
+UVCDiskCameraNode::UVCDiskCameraNode(
+    std::string_view log_path, std::string_view output_path,
+    double earliest_timestamp,
+    std::chrono::steady_clock::time_point playback_start,
+    std::optional<double> server_start)
     : publications_({control_loop::MessageDescriptor::Publication<JpegBuffer>(
           output_path)}),
       output_path_(output_path) {
@@ -42,12 +43,13 @@ UVCDiskCameraNode::UVCDiskCameraNode(std::string_view log_path,
   std::ranges::sort(file_paths_, {},
                     [](const auto& file) -> auto { return file.second; });
 
-  thread_ = std::jthread([this, earliest_timestamp](
+  thread_ = std::jthread([this, earliest_timestamp, playback_start, server_start](
                              const std::stop_token& stop_token) -> void {
     for (const auto& [path, recorded_timestamp] : file_paths_) {
-      const double playback_time = recorded_timestamp - earliest_timestamp;
+      const std::chrono::duration<double> elapsed{
+          recorded_timestamp - earliest_timestamp};
       while (!stop_token.stop_requested() &&
-             control_loop::RioClock::GetTime() < playback_time) {
+             std::chrono::steady_clock::now() - playback_start < elapsed) {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
       }
       if (stop_token.stop_requested()) {
@@ -60,7 +62,9 @@ UVCDiskCameraNode::UVCDiskCameraNode(std::string_view log_path,
       }
       const auto size = file.tellg();
       file.seekg(0);
-      auto buffer = std::make_unique<JpegBuffer>(size, recorded_timestamp);
+      const double timestamp =
+          server_start ? *server_start + elapsed.count() : recorded_timestamp;
+      auto buffer = std::make_unique<JpegBuffer>(size, timestamp);
       file.read(reinterpret_cast<char*>(buffer->ptr), size);
       if (!file) {
         LOG(WARNING) << "Failed to read file: " << path;
