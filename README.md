@@ -20,7 +20,7 @@ launcher initializes submodules.
 
 ```sh
 cmake --preset wpilib-2027
-cmake --build build --parallel 6
+cmake --build build
 ```
 
 For a native Jetson build with all dependencies installed, run the following
