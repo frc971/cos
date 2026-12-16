@@ -219,7 +219,7 @@ degrees. The loader converts the rotations to radians.
 | --- | --- |
 | [`UnambiguousSolverNode`](src/localization/unambiguous_solver_node.cc) | Waits for an entry from each camera’s solver, then works with the available candidates. It rejects physically impossible poses, chooses candidates based on agreement across cameras and with the previous estimate, and combines them with inverse-variance weights. It publishes `pose` using the mean of the available camera frame timestamps. |
 | [`VarianceCalculatorNode`](src/localization/variance_calculator_node.cc) | Uses the tag count and mean tag distance to compute the variance for the fused pose and publishes `pose_with_variance`. |
-| [`PositionEstimateRioStreamerNode`](src/streamer/position_estimate_rio_streamer_node.cc) | Sends `/COS/Pose2d`, `/COS/Pose3d`, and `/COS/PositionEstimate` over NetworkTables. The last topic contains X and Y in meters, yaw in radians, variance, and the mean available camera timestamp in roboRIO seconds. |
+| [`PositionEstimateRioStreamerNode`](src/streamer/position_estimate_rio_streamer_node.cc) | Sends `/COS/Pose2d`, `/COS/Pose3d`, and `/COS/PositionEstimate` over NetworkTables. The last topic contains X and Y in meters, yaw in radians, variance, and the mean available camera capture time in synchronized robot-clock seconds. |
 | [`SimulationPositionSenderNode`](src/simulation/simulation_position_sender_node.cc) | Sends the pose as JSON with position, quaternion, and timestamp to local viewer clients at `ws://127.0.0.1:5805/robot`. |
 
 ### Logging and runtime options
