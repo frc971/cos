@@ -102,9 +102,7 @@ auto main(int argc, char** argv) -> int {
   control_loop::ThreadPool thread_pool;
 
   const std::vector<std::string> paths{"/root/constants/vision-bot/front.json",
-                                       "/root/constants/vision-bot/left.json",
-                                       "/root/constants/vision-bot/back.json",
-                                       "/root/constants/vision-bot/right.json"};
+                                       "/root/constants/vision-bot/back.json"};
 
   auto solver_node =
       std::make_shared<localization::UnambiguousSolverNode>("pose");
