@@ -14,9 +14,9 @@ file to the configure command with
 `-DCMAKE_TOOLCHAIN_FILE=/path/to/toolchain.cmake`.
 
 In the WPILib 2027 builder, run these commands from the repository root.
-The preset uses the toolchain in `../toolchain` and the cached GoogleTest
-and IXWebSocket sources in `../deps/gtest` and `../deps/ix`. The container
-launcher initializes submodules.
+The preset uses the toolchain in `/workspace/toolchain` and the cached GoogleTest
+and IXWebSocket sources in `/workspace/deps/gtest` and `/workspace/deps/ix`.
+The container launcher initializes submodules.
 
 ```sh
 cmake --preset wpilib-2027
