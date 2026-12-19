@@ -24,8 +24,8 @@ Each iteration starts with a shared `Context` that holds messages for that itera
 
 - [connect_to_rio.h](connect_to_rio.h) declares NetworkTables client and host startup helpers, run log directory helpers, and the image logging switch.
 - [connect_to_rio.cc](connect_to_rio.cc) starts the NetworkTables client for the configured team and waits for a connection and clock synchronization or a stop request. It can also start a local server. It creates the first available numbered run log directory and publishes its path on `/COS/LogName`. It reads Driver Station enable transitions to keep image logging active through the autonomous-to-teleoperated gap and stop it after teleop disables.
-- [rio_clock.h](rio_clock.h) declares `RioClock`, the shared API for getting synchronized NetworkTables server time or elapsed simulation time in seconds.
-- [rio_clock.cc](rio_clock.cc) adds the signed NetworkTables server offset to the local WPILib timestamp and converts microseconds to seconds. It returns `NaN` while the offset is unavailable. In simulation, it measures elapsed time from a resettable steady-clock start.
+- [rio_clock.h](rio_clock.h) declares `RioClock`, which returns time in seconds.
+- [rio_clock.cc](rio_clock.cc) applies the NetworkTables server offset when available. It returns `NaN` for an unsynchronized client and uses local time in standalone mode.
 
 ## Build targets
 

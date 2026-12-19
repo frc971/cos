@@ -1,5 +1,5 @@
 #pragma once
-#include <frc/geometry/Transform3d.h>
+#include <wpi/math/geometry/Transform3d.hpp>
 #include <filesystem>
 #include <opencv2/core/matx.hpp>
 namespace camera {
@@ -44,11 +44,11 @@ template <>
     -> cv::Matx44d;
 
 template <>
-[[nodiscard]] auto Extrinsics::ToCameraToRobot<frc::Transform3d>() const
-    -> frc::Transform3d;
+[[nodiscard]] auto Extrinsics::ToCameraToRobot<wpi::math::Transform3d>() const
+    -> wpi::math::Transform3d;
 
 template <>
-[[nodiscard]] auto Extrinsics::ToRobotToCamera<frc::Transform3d>() const
-    -> frc::Transform3d;
+[[nodiscard]] auto Extrinsics::ToRobotToCamera<wpi::math::Transform3d>() const
+    -> wpi::math::Transform3d;
 
 }  // namespace camera

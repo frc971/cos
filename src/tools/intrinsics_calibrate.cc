@@ -32,7 +32,6 @@
 #include "camera/uvc_camera_node.h"
 #include "control_loop/context.h"
 #include "control_loop/control_loop.h"
-#include "control_loop/rio_clock.h"
 #include "tools/charuco_calibration.h"
 #include "utils/stop.h"
 
@@ -108,7 +107,6 @@ auto WriteIntrinsicsToFile(const cv::Mat& camera_matrix,
 auto main(int argc, char* argv[]) -> int {
   absl::ParseCommandLine(argc, argv);
   absl::InitializeLog();
-  control_loop::RioClock::EnableSimulation();
   stop::RegisterHandler();
 
   CHECK(!absl::GetFlag(FLAGS_config_path).empty())

@@ -10,7 +10,7 @@ auto Variance(int num_tags, double distance, double min_variance,
   return distance * scalar / (num_tags * num_tags) + min_variance;
 }
 
-auto PoseOffField(frc::Pose3d pose) -> bool {
+auto PoseOffField(wpi::math::Pose3d pose) -> bool {
   constexpr double kFieldErrorMargin = 0.2;
   constexpr double kMaxRobotHeightError = 0.2;
   constexpr double kMaxRobotTilt = std::numbers::pi / 12.0;

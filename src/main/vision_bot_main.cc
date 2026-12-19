@@ -53,7 +53,7 @@ void AddCameraPipeline(
       jpeg_channel, camera::UVCCameraConfig{config_path});
   uvc_camera_node->Start();
   control_loop.RegisterDependencyNode(uvc_camera_node);
-  rio_sender_node->AddCamera(*uvc_camera_node);
+  rio_sender_node->AddCameraTimestamp(jpeg_channel);
 
   auto jpeg_buffer_streamer_node =
       std::make_shared<streamer::JpegBufferStreamerNode>(

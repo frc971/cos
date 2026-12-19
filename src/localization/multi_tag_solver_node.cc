@@ -15,14 +15,14 @@ namespace localization {
 MultiTagSolverNode::MultiTagSolverNode(
     std::string_view input_channel, std::string_view output_channel,
     const camera::Intrinsics& intrinsics, const camera::Extrinsics& extrinsics,
-    const frc::AprilTagFieldLayout& layout,
+    const wpi::fields::Field& layout,
     const std::vector<cv::Point3d>& tag_corners)
     : input_channel_(input_channel),
       output_channel_(output_channel),
       camera_matrix_(intrinsics.ToMatrix()),
       distortion_coefficients_(intrinsics.ToDistortionCoefficients()),
       camera_to_robot_(utils::Transform3dToCvMat(
-          extrinsics.ToCameraToRobot<frc::Transform3d>())),
+          extrinsics.ToCameraToRobot<wpi::math::Transform3d>())),
       single_tag_solver_(input_channel, output_channel, intrinsics, extrinsics,
                          layout, tag_corners),
       dependencies_({control_loop::MessageDescriptor(
@@ -33,7 +33,7 @@ MultiTagSolverNode::MultiTagSolverNode(
   const cv::Vec3d tvec{0, 0, 0};
   const cv::Matx44d rotate_z = utils::MakeTransform(rvec, tvec);
 
-  for (const frc::AprilTag& tag : layout.GetTags()) {
+  for (const wpi::fields::FieldTag& tag : layout.GetTags()) {
     const cv::Matx44d field_to_tag = utils::Pose3dToCvMat(tag.pose);
     tag_corners_[tag.ID] = {
         utils::CvMatToPoint3d(field_to_tag * rotate_z *
