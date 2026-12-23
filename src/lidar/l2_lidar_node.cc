@@ -15,6 +15,7 @@
 #include "absl/log/log.h"
 #include "nlohmann/json.hpp"
 #include "unitree_lidar_sdk.h"
+#include "wpi/timestamp.h"
 
 namespace lidar {
 namespace {
@@ -140,6 +141,7 @@ void L2LidarNode::Start() {
           }
         }
       } else if (packet_type == LIDAR_POINT_DATA_PACKET_TYPE) {
+        const double arrival = wpi::Now() * 1e-6;
         unilidar_sdk2::PointCloudUnitree cloud;
         if (reader_->getPointCloud(cloud) && !cloud.points.empty() &&
             std::isfinite(cloud.stamp)) {
@@ -160,6 +162,9 @@ void L2LidarNode::Start() {
             // Preserve a host-clock scan start for existing consumers and MCAP.
             cloud.stamp = unilidar_sdk2::getSystemTimeStamp() - last_offset;
             auto message = std::make_shared<L2LidarMessage>(std::move(cloud));
+            // Approximate the last return by packet receipt, before transforming
+            // the cloud. NT converts remote sample timestamps to this clock.
+            message->local_stamp = arrival - last_offset;
             message->device_stamp = device_stamp;
             message->imu_origin = lidar_to_robot_ * kImuOriginInLidar;
             waiting.push_back({std::move(message), device_stamp + last_offset,

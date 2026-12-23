@@ -24,6 +24,8 @@ class L2LidarMessage final : public control_loop::IMessage {
   }
   auto GetSize() -> std::size_t override { return sizeof(int); }
   unilidar_sdk2::PointCloudUnitree cloud;
+  bool translation_deskewed = false;
+  double local_stamp = 0;  // Estimated scan start, local NT seconds.
   double device_stamp = 0;  // Scan start on the IMU clock.
   std::vector<L2ImuSample> imu_samples;
   Eigen::Vector3d imu_origin = Eigen::Vector3d::Zero();  // Robot coordinates.

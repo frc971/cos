@@ -169,3 +169,7 @@ target_link_libraries(unambiguous_solver_node_test PRIVATE
   cos::unambiguous_solver_node
   cos::simulation_position_sender_node
 )
+
+add_executable(l2_deskew_test l2_deskew_test.cc)
+target_link_libraries(l2_deskew_test PRIVATE cos::l2_deskew_node GTest::gtest_main)
+add_test(NAME l2_deskew_test COMMAND l2_deskew_test)

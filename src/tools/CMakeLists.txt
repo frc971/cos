@@ -111,6 +111,7 @@ target_link_libraries(set_ip_address PRIVATE
 add_executable(lidar_mcap_logger lidar_mcap_logger.cc)
 target_link_libraries(lidar_mcap_logger PRIVATE
   cos::l2_deskew_node
+  cos::robot_velocity_receiver
   cos::control_loop
   cos::l2_lidar_node
   cos::lidar_mcap_writer_node

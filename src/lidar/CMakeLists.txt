@@ -15,6 +15,7 @@ target_link_libraries(cos.l2_lidar_node
     Eigen3::Eigen
     nlohmann_json::nlohmann_json
   PRIVATE
+    wpiutil
     absl::check
     absl::log
 )
@@ -61,3 +62,9 @@ target_link_libraries(cos.lidar_mcap_writer_node
 add_library(cos.l2_deskew_node l2_deskew_node.cc)
 add_library(cos::l2_deskew_node ALIAS cos.l2_deskew_node)
 target_link_libraries(cos.l2_deskew_node PUBLIC cos::l2_lidar_node)
+
+add_library(cos.robot_velocity_receiver robot_velocity_receiver.cc)
+add_library(cos::robot_velocity_receiver ALIAS cos.robot_velocity_receiver)
+target_link_libraries(cos.robot_velocity_receiver PUBLIC
+  cos::l2_deskew_node ntcore wpimath
+)
