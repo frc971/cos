@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include <frc/geometry/Pose2d.h>
@@ -63,6 +64,9 @@ class DijkstraPlanner {
   }
 
  private:
+  // Inclusive obstacle cell bounds for a box swept by the robot footprint.
+  [[nodiscard]] auto ObstacleBounds(double min_x, double min_y, double max_x,
+                                    double max_y) const -> std::pair<Cell, Cell>;
   [[nodiscard]] auto IsOnField(const frc::Pose2d& pose) const -> bool;
   streamer::NavgridMessage grid_;
   std::vector<std::vector<bool>> obstacles_;

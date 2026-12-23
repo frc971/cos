@@ -84,6 +84,23 @@ auto DijkstraPlanner::IsOnField(const frc::Pose2d& pose) const -> bool {
          pose.Y().value() >= 0 && pose.Y().value() < grid_.field_size_y;
 }
 
+auto DijkstraPlanner::ObstacleBounds(double min_x, double min_y, double max_x,
+                                     double max_y) const -> std::pair<Cell, Cell> {
+  const double size = grid_.node_size_meters;
+  // Keep a guard cell on each side so rounding at grid lines cannot exclude
+  // an obstacle that just touches the closed footprint.
+  const auto index = [size](double coordinate, int offset, int count) {
+    return static_cast<int>(std::clamp(coordinate / size + offset, 0.0,
+                                       static_cast<double>(count - 1)));
+  };
+  const int width = static_cast<int>(obstacles_.front().size());
+  const int height = static_cast<int>(obstacles_.size());
+  return {{index(min_x - robot_radius_, -1, width),
+           index(min_y - robot_radius_, -1, height)},
+          {index(max_x + robot_radius_, 1, width),
+           index(max_y + robot_radius_, 1, height)}};
+}
+
 auto DijkstraPlanner::BlockedStartCells(const frc::Pose2d& pose) const
     -> std::vector<Cell> {
   if (!IsOnField(pose))
@@ -97,8 +114,9 @@ auto DijkstraPlanner::BlockedStartCells(const frc::Pose2d& pose) const
   const double px = pose.X().value(), py = pose.Y().value();
   const double size = grid_.node_size_meters;
   std::vector<Cell> cleared;
-  for (int y = 0; y < static_cast<int>(obstacles_.size()); ++y) {
-    for (int x = 0; x < static_cast<int>(obstacles_[y].size()); ++x) {
+  const auto [first, last] = ObstacleBounds(px, py, px, py);
+  for (int y = first.y; y <= last.y; ++y) {
+    for (int x = first.x; x <= last.x; ++x) {
       if (!obstacles_[y][x])
         continue;
       const double dx = std::max({x * size - px, px - (x + 1) * size, 0.0});
@@ -155,8 +173,9 @@ auto DijkstraPlanner::IsBoxFree(double min_x, double min_y, double max_x,
     return false;
   }
   const double size = grid_.node_size_meters;
-  for (int y = 0; y < static_cast<int>(grid_.navgrid.size()); ++y) {
-    for (int x = 0; x < static_cast<int>(grid_.navgrid[y].size()); ++x) {
+  const auto [first, last] = ObstacleBounds(min_x, min_y, max_x, max_y);
+  for (int y = first.y; y <= last.y; ++y) {
+    for (int x = first.x; x <= last.x; ++x) {
       if (!obstacles_[y][x] || std::ranges::find(cleared, Cell{x, y}) != cleared.end())
         continue;
       const double dx = std::max({x * size - max_x,
@@ -197,8 +216,13 @@ auto DijkstraPlanner::IsVisible(double x0, double y0, double x1,
        !IsBoxFree(x1, y1, x1, y1, cleared)))
     return false;
   const double size = grid_.node_size_meters;
-  for (int y = 0; y < static_cast<int>(grid_.navgrid.size()); ++y) {
-    for (int x = 0; x < static_cast<int>(grid_.navgrid[y].size()); ++x) {
+  if (!std::isfinite(x0) || !std::isfinite(y0) || !std::isfinite(x1) ||
+      !std::isfinite(y1))
+    return false;
+  const auto [first, last] = ObstacleBounds(
+      std::min(x0, x1), std::min(y0, y1), std::max(x0, x1), std::max(y0, y1));
+  for (int y = first.y; y <= last.y; ++y) {
+    for (int x = first.x; x <= last.x; ++x) {
       if (!obstacles_[y][x] || std::ranges::find(cleared, Cell{x, y}) != cleared.end())
         continue;
       double lo = 0, hi = 1;
