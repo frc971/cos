@@ -251,3 +251,90 @@ Replay preserves the intervals between frames. Standalone replay uses the
 capture times from the JPEG filenames. With `--nt_server`, the first recorded
 timestamp maps to the server time at playback start, so the published
 `/COS/PositionEstimate` timestamp depends on when replay starts.
+
+## Pathing
+
+`pathing::DijkstraSplineNode` consumes a `PathingInputMessage` with the robot
+pose and goal, plus a `streamer::NavgridMessage`. It fits a spline and publishes
+the requested field-relative velocity as a `CommandMessage` each cycle.
+Construct the navgrid from in-memory cells or load PathPlanner JSON with
+`NavgridMessage::Load`. Reuse the same message while the grid is unchanged and
+publish a new immutable snapshot when it changes.
+
+Fitting starts with visibility-simplified waypoints. When a curve crosses an
+obstacle or field boundary, the fitter inserts points along the original route
+and refits. Clearance is certified by recursively subdividing Bézier control
+hulls, rather than relying on visualization samples. Touching blocked cells or
+an unresolved collision check is treated as unsafe. The navgrid must already
+include any clearance needed for the robot's footprint.
+
+Defaults are 32 refinement passes, at most 4096 fitting points, and samples at
+most 0.02 meters apart along the curve. A same-position request produces a single
+point and no segments. Exhausting fitting or sampling limits produces `FitFailed`
+with the raw route retained and no usable spline or samples. Sampling is bounded
+to 100000 points and subdivision depth 24; collision subdivision depth is 16.
+Call `EnableSplineDebug(spline_channel, polyline_channel)` before registration
+to publish a `SplinePathMessage` with the raw route, fitted cubic Hermite
+segments, waypoints, and samples, plus a `streamer::PolylineMessage` for drawing.
+Segment parameters run from 0 to 1, and spline tangents describe travel direction
+independently of robot orientation. Register the spline with
+`NavgridStreamerNode::AddPathingInputs` and the polyline with `AddPolyline`.
+The streamer accepts a base `NavgridMessage` or a navgrid JSON path and field
+image path. Use `AddNavgrid` for additional grid overlays from the control loop.
+
+`vision_bot_main` runs live pathing from roboRIO NetworkTables pose and goal
+inputs. See [the pathing contract](src/pathing/README.md) for topic names,
+command fields, freshness requirements, and configuration. The roboRIO
+publisher and drive-command consumer must be implemented separately.
+
+Vision-bot's live pathing visualization is enabled by default at
+`http://vision-bot:4975/navgrid`. Change `streamer.enabled` or `streamer.port`
+in `constants/vision-bot/pathing.json` to configure it.
+
+### LiDAR mount calibration
+
+For all six LiDAR-to-robot extrinsics, record one MCAP on a level floor.
+The robot origin is the spin center projected onto the floor, with +X
+forward and +Z up. Include fixed walls or objects in several directions
+for scan matching. The floor alone cannot constrain horizontal motion.
+
+1. Start stationary for about 5 seconds. Keep the floor visible over a
+   broad area with at least 15% of the returns.
+2. Drive straight forward for 2–3 m and stop. Reversing or strafing here
+   gives an incorrect yaw.
+3. Spin slowly about the robot origin, ideally a full turn. Keep the center
+   fixed. A different pivot will shift the reported X and Y offsets.
+
+Specify the motion intervals in seconds from the first cloud on the selected
+topic (default `lidar_deskewed`). For example, for a forward drive from
+5 to 10 seconds and a spin from 12 to 32 seconds, run
+
+```sh
+uv run python/lidar_extrinsics.py recording.mcap \
+  --config constants/vision-bot/lidar.json \
+  --forward 5 10 --spin 12 32 > mount.json
+```
+
+Use the exact config used by `lidar_mcap_logger`, since it transforms points
+before logging. Omit `--config` for identity. The script prints absolute
+`extrinsics` fields in meters and degrees to stdout and diagnostics to stderr.
+Review the fit before merging the fields into your config.
+
+The first 30 scans (adjust with `--scans`, capped at the first motion interval)
+provide floor tilt and height. The script uses stationary `unitree.L2Imu`
+accelerations from `lidar_imu` to identify up when available, assuming aligned
+IMU and sensor axes. The current cloud-only logger lacks that topic, so the
+default is logged +Z. For arbitrary mounts use `--up X Y Z` to give approximate
+up in **sensor** axes within 35 degrees, e.g. `--up 0 0 -1` for upside down.
+Check that a tabletop or ramp has not been mistaken for the floor.
+
+Point-to-plane ICP estimates motion between consecutive leveled scans.
+The forward displacement sets yaw. A least-squares fit to the spin trajectory
+sets X and Y. Each interval needs at least five scans. The script requires
+at least 0.5 m of forward travel and 60 degrees of rotation and rejects poor
+matches or inconsistent motion. No wheel odometry is required.
+
+For a stationary log, omit both motion intervals to get only roll, pitch
+and height. If only a level ceiling is visible, use `--ceiling` for tilt
+or `--ceiling-height METERS` with its height above the robot origin to also
+estimate Z.
