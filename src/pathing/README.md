@@ -15,18 +15,20 @@ visualization while keeping pathing enabled.
 | Topic | NT type | Meaning |
 | --- | --- | --- |
 | `/DriveState/Pose` | `struct:Pose2d` | Current fused robot pose |
+| `/DriveState/Speeds` | `struct:ChassisSpeeds` | Measured robot-relative velocity |
 | `/COS/Pathing/Goal` | `struct:Pose2d` | Desired field position and robot heading |
 
-Both topics use WPILib `Pose2d` serialization. Positions are meters; rotations
-use the WPILib struct representation. Both poses must use the navgrid's fixed
-field coordinate frame. COS does not mirror the goal for alliance color. The
-roboRIO is responsible for any alliance conversion before publishing.
+Publish the two poses in the same fixed field frame, in meters. The roboRIO
+handles alliance conversion. Refresh pose and goal while pathing is requested,
+including repeated values. Unpublish the goal to cancel immediately. A pause
+longer than `command_timeout_ms` also makes the input stale.
 
-Publish the robot pose as it changes. COS uses the latest available pose and goal
-without an input age limit. To cancel pathing, unpublish the goal topic. Pausing
-updates leaves the last goal active while the topic exists. COS returns zero
-commands when either pose sample is unavailable. The planner rejects nonfinite
-and out-of-field poses. For each plan,
+Publish robot-relative speeds with FPGA capture timestamps on the same NT server.
+The Orin uses the NT local timestamps to compare sample ages and rotates the
+measured velocity into the field frame using the current pose heading. Missing,
+future, or expired speeds prevent motion. Use the current roboRIO publisher
+that sends repeated speeds, including zero when stationary.
+
 COS treats mapped obstacle cells overlapping the robot's starting footprint as free. Collision
 and robot-radius checks still apply to every other obstacle and the field
 boundary.
@@ -58,7 +60,7 @@ unavailable server-time offset are represented by zero, never NaN.
 | 1 | Following | Valid translation and/or rotation command |
 | 2 | ReachedGoal | Within both position and heading tolerances |
 | 3 | InvalidInput | Invalid pose or command |
-| 4 | StaleInput | Reserved for command protocol compatibility |
+| 4 | StaleInput | Missing, future, or expired input timestamp |
 | 5 | NoPath | No grid route exists |
 | 6 | FitFailed | No usable clear spline/lookahead could be produced |
 | 7 | Disconnected | NT connection or server time synchronization is unavailable |
@@ -69,7 +71,7 @@ and checks the NetworkTables connection immediately before publishing. Status ch
 per transition. An orderly stop joins the pathing worker and publishes a final
 zero command; a disconnected client cannot deliver that zero until reconnecting.
 
-The future rio consumer must validate the array length, finite values, status,
+The roboRIO consumer must validate the array length, finite values, status,
 input/creation timestamps, and whether the command belongs to its current goal.
 It must stop/brake on any invalid or stale command, on cancellation, and whenever
 the robot is disabled. It must enforce an independent **250 ms command watchdog**
@@ -80,12 +82,29 @@ are not implemented in this repository.
 
 ## Following and configuration
 
-Each cycle, the spline node fits a path from the current pose and picks a point
-approximately 0.5 meters ahead along its samples, shortening the lookahead to
-keep the direct translation segment clear of obstacles. Speed depends on
-remaining path distance and is limited to 2 m/s by default. It is additionally capped by
-the lookahead distance divided by the command hold interval, so nominal motion
-during that interval cannot pass the selected point. Within 5 cm of the goal,
+A* searches the eight-connected grid using octile distance and keeps separate
+states for each incoming direction. Edge cost includes travel distance and turn
+angle. At each cell the planner computes clearance to the closest obstacle or
+field edge after subtracting the footprint radius. Within the preferred margin,
+it adds a distance penalty with multiplier
+`clearance_weight * (1 - clearance / preferred_clearance_m)^2`, averaged across
+the edge endpoints. Setting either clearance parameter to zero disables this
+preference. Narrow passages remain usable when the robot fits.
+
+Visibility simplification compares clearance-weighted segment lengths. The
+fitter can try one extra refinement to reduce this cost while retaining the
+original collision-free fit if the candidate fails. The continuous spline
+collision check is independent of the soft cost.
+
+Each cycle the follower samples the new spline at most 2 cm apart. It limits
+speed using curvature, passes backward from a stopped goal to anticipate
+braking and the command hold cap, then passes forward from measured along-path
+speed. It aims at a visible point up to 0.5 m ahead. Field velocity changes
+are limited using elapsed loop time. The hold-distance cap, collision check,
+stops and invalid inputs take priority over smoothness. Any non-following
+status clears the previous command.
+
+Within 5 cm of the goal,
 translation stops. The node uses the shortest angular error and caps rotation
 at 1 rad/s by default. `ReachedGoal` also requires heading to be within 3 degrees.
 Set the rotation cap to zero to disable rotation and use position alone for goal
@@ -101,6 +120,7 @@ existing baked-in margins remain additional clearance. Set
 | --- | --- |
 | `navgrid` | `/root/constants/assets/navgrid.json` |
 | `topics.pose` | `/DriveState/Pose` |
+| `topics.velocity` | `/DriveState/Speeds` |
 | `topics.goal` | `/COS/Pathing/Goal` |
 | `topics.command` | `/COS/Pathing/Command` |
 | `streamer.enabled` | `true` |
@@ -112,14 +132,25 @@ existing baked-in margins remain additional clearance. Set
 | `lookahead_m` | 0.5 |
 | `max_translation_mps` | 2.0 |
 | `max_rotation_radps` | 1.0 |
+| `velocity_timeout_ms` | 100 |
+| `max_acceleration_mps2` | 1.5 |
+| `max_deceleration_mps2` | 1.5 |
+| `max_lateral_acceleration_mps2` | 1.5 |
+| `preferred_clearance_m` | 0.30 |
+| `clearance_weight` | 3.0 |
 | `turn_penalty` | 0.3 meters/radian |
 
 Use absolute paths for the navgrid and field image.
 
-Vision-bot configures `SplineSettings` and `SplineCommandSettings` when
-registering the pathing nodes. These settings also expose motion gains,
-position and heading tolerances, and spline fitting budgets. The spline
-turn penalty controls route selection.
+## Validation
 
-This change supplies the COS producer only. It does not change roboRIO code,
-add driver controls, or activate a drivetrain.
+Before driving, measure the farthest bumper corner from the drivetrain origin
+and verify `robot_radius_m` covers the footprint in all headings. The shipped
+radius is retained for comparison. The acceleration limits are provisional.
+
+Run `tests/pathing_test` from the repository root on the Orin with the shipped
+map. The timing case reports search, fitting and 95th-percentile planning times
+with a target below 20 ms. The debug spline message includes those per-cycle
+durations, expanded state count, route cost, curvature (1/m) and speed (m/s).
+Verify fresh speed samples during standstill and motion, watchdog braking on
+loss of updates, and measured stopping distance before tuning the limits.

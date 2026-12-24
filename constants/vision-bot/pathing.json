@@ -1,6 +1,7 @@
 {
   "navgrid": "/root/constants/assets/navgrid.json",
   "topics": {
+    "velocity": "/DriveState/Speeds",
     "pose": "/DriveState/Pose",
     "goal": "/COS/Pathing/Goal",
     "command": "/COS/Pathing/Command"
@@ -16,5 +17,11 @@
   "lookahead_m": 0.5,
   "max_translation_mps": 2.0,
   "max_rotation_radps": 1.0,
+  "preferred_clearance_m": 0.30,
+  "clearance_weight": 3.0,
+  "max_acceleration_mps2": 1.5,
+  "max_deceleration_mps2": 1.5,
+  "max_lateral_acceleration_mps2": 1.5,
+  "velocity_timeout_ms": 100,
   "turn_penalty": 0.3
 }

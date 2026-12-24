@@ -17,7 +17,7 @@ class CommandMessage final : public control_loop::IMessage {
     Following = 1,
     ReachedGoal = 2,
     InvalidInput = 3,
-    StaleInput = 4,  // Reserved for command protocol compatibility.
+    StaleInput = 4,  // Missing, expired or future input timestamp.
     NoPath = 5,
     FitFailed = 6,
     Disconnected = 7,

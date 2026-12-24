@@ -22,6 +22,7 @@ struct PathingConfig {
   std::filesystem::path navgrid_path;
   std::string pose_topic;
   std::string goal_topic;
+  std::string velocity_topic;
   std::string command_topic;
   bool stream_navgrid;
   int streamer_port;
@@ -30,8 +31,8 @@ struct PathingConfig {
   SplineCommandSettings command;
 };
 
-auto LoadPathingConfig(
-    const std::filesystem::path& path = "/root/constants/vision-bot/pathing.json")
+auto LoadPathingConfig(const std::filesystem::path& path =
+                           "/root/constants/vision-bot/pathing.json")
     -> PathingConfig;
 
 // Register pathing nodes on a dedicated loop and return its command publisher.

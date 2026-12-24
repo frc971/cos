@@ -7,7 +7,9 @@
 #include <string>
 #include <utility>
 
+#include <frc/kinematics/struct/ChassisSpeedsStruct.h>
 #include <networktables/NetworkTableInstance.h>
+#include <networktables/StructTopic.h>
 
 #include "control_loop/control_loop.h"
 #include "localization/robot_pose_receiver_node.h"
@@ -34,6 +36,11 @@ constexpr char kSplineOverlay[] = "pathing:spline_overlay";
 
 class PathingInputNode final : public control_loop::INode {
  public:
+  PathingInputNode(nt::NetworkTableInstance instance, std::string_view topic)
+      : speeds_(instance.GetStructTopic<frc::ChassisSpeeds>(topic).Subscribe(
+            frc::ChassisSpeeds{}, {.periodic = 0.01, .keepDuplicates = true})) {
+  }
+
   auto CreateCallback()
       -> std::function<void(const control_loop::Context&)> override {
     return [this](const control_loop::Context& context) {
@@ -45,6 +52,11 @@ class PathingInputNode final : public control_loop::INode {
         const auto* pose = context->GetMessage<RobotPoseMessage>(kPoseSample);
         const auto* goal = context->GetMessage<RobotPoseMessage>(kGoalSample);
         auto input = std::make_shared<PathingInputMessage>();
+        const auto velocity = speeds_.GetAtomic();
+        input->snapshot_local_us = nt::Now();
+        input->velocity = velocity.value;
+        input->velocity_local_us =
+            speeds_.GetTopic().Exists() ? velocity.time : 0;
         input->pose = pose->pose;
         input->goal = goal->pose;
         input->pose_local_us = pose->local_us;
@@ -83,12 +95,13 @@ class PathingInputNode final : public control_loop::INode {
     return publications;
   }
 
-  void RegisterCallback(
-      const std::function<void(const control_loop::Context&)>& callback) override {
+  void RegisterCallback(const std::function<void(const control_loop::Context&)>&
+                            callback) override {
     callbacks_.push_back(callback);
   }
 
  private:
+  nt::StructSubscriber<frc::ChassisSpeeds> speeds_;
   std::mutex mutex_;
   std::vector<std::function<void(const control_loop::Context&)>> callbacks_;
 };
@@ -106,8 +119,7 @@ auto ReadInt(const nlohmann::json& object, const char* key) -> int {
 
 }  // namespace
 
-auto LoadPathingConfig(const std::filesystem::path& path)
-    -> PathingConfig {
+auto LoadPathingConfig(const std::filesystem::path& path) -> PathingConfig {
   const auto json = utils::ReadJson(path.string());
   const auto& topics = json.at("topics");
   const auto& streamer = json.at("streamer");
@@ -117,6 +129,7 @@ auto LoadPathingConfig(const std::filesystem::path& path)
       .navgrid_path = json.at("navgrid").get<std::string>(),
       .pose_topic = topics.at("pose").get<std::string>(),
       .goal_topic = topics.at("goal").get<std::string>(),
+      .velocity_topic = topics.value("velocity", "/DriveState/Speeds"),
       .command_topic = topics.at("command").get<std::string>(),
       .stream_navgrid = streamer.at("enabled").get<bool>(),
       .streamer_port = ReadInt(streamer, "port"),
@@ -125,9 +138,25 @@ auto LoadPathingConfig(const std::filesystem::path& path)
       .command = {}};
   config.spline.robot_radius_meters = json.at("robot_radius_m").get<double>();
   config.spline.turn_penalty = json.at("turn_penalty").get<double>();
+  config.spline.preferred_clearance_meters = json.value(
+      "preferred_clearance_m", config.spline.preferred_clearance_meters);
+  config.spline.clearance_weight =
+      json.value("clearance_weight", config.spline.clearance_weight);
+  auto& motion = config.command.motion;
+  motion.max_acceleration =
+      json.value("max_acceleration_mps2", motion.max_acceleration);
+  motion.max_deceleration =
+      json.value("max_deceleration_mps2", motion.max_deceleration);
+  motion.max_lateral_acceleration = json.value("max_lateral_acceleration_mps2",
+                                               motion.max_lateral_acceleration);
+  config.command.period = config.period;
+  if (json.contains("velocity_timeout_ms"))
+    config.command.velocity_timeout =
+        std::chrono::milliseconds(ReadInt(json, "velocity_timeout_ms"));
   config.command.command_timeout =
       std::chrono::milliseconds(ReadInt(json, "command_timeout_ms"));
-  config.command.lookahead = units::meter_t{json.at("lookahead_m").get<double>()};
+  config.command.lookahead =
+      units::meter_t{json.at("lookahead_m").get<double>()};
   config.command.motion.max_translation =
       units::meters_per_second_t{json.at("max_translation_mps").get<double>()};
   config.command.motion.max_rotation =
@@ -149,6 +178,11 @@ auto ConfigurePathing(control_loop::ControlLoop& loop,
   if (period.count() <= 0 || period > config.command.command_timeout ||
       !config.command.IsValid())
     throw std::invalid_argument("Invalid NetworkTables pathing settings");
+  if (!config.velocity_topic.starts_with('/') ||
+      config.velocity_topic == pose_topic ||
+      config.velocity_topic == goal_topic ||
+      config.velocity_topic == command_topic)
+    throw std::invalid_argument("Invalid velocity topic");
   if (pose_topic.empty() || goal_topic.empty() || command_topic.empty() ||
       pose_topic.front() != '/' || goal_topic.front() != '/' ||
       command_topic.front() != '/' || pose_topic == goal_topic ||
@@ -156,12 +190,11 @@ auto ConfigurePathing(control_loop::ControlLoop& loop,
     throw std::invalid_argument(
         "Pathing NT topics must be absolute and distinct");
 
-  const auto navgrid =
-      streamer::NavgridMessage::Load(config.navgrid_path);
+  const auto navgrid = streamer::NavgridMessage::Load(config.navgrid_path);
   const auto instance = nt::NetworkTableInstance::GetDefault();
   auto spline = std::make_shared<DijkstraSplineNode>(
-      kInput, NavgridSourceNode::kNavgrid, kCommand,
-      config.spline, config.command);
+      kInput, NavgridSourceNode::kNavgrid, kCommand, config.spline,
+      config.command);
   auto output = std::make_shared<streamer::NetworkTablesCommandStreamerNode>(
       kCommand, command_topic, period, instance);
 
@@ -171,16 +204,16 @@ auto ConfigurePathing(control_loop::ControlLoop& loop,
       instance, pose_topic, kPoseSample, period));
   loop.RegisterDependencyNode(std::make_shared<RobotPoseReceiverNode>(
       instance, goal_topic, kGoalSample, period));
-  loop.RegisterNode(std::make_shared<PathingInputNode>());
+  loop.RegisterNode(
+      std::make_shared<PathingInputNode>(instance, config.velocity_topic));
   loop.RegisterNode(spline);
   loop.RegisterNode(output);
   if (config.stream_navgrid) {
     spline->EnableSplineDebug(kSpline, kSplineOverlay);
     auto navgrid_streamer = std::make_shared<streamer::NavgridStreamerNode>(
         "/navgrid", port, config.field_image_path);
-    navgrid_streamer->AddPathingInputs(
-        NavgridSourceNode::kNavgrid, kSpline, kInput,
-        kPose, kCommand);
+    navgrid_streamer->AddPathingInputs(NavgridSourceNode::kNavgrid, kSpline,
+                                       kInput, kPose, kCommand);
     navgrid_streamer->AddPolyline(kSplineOverlay);
     loop.RegisterNode(navgrid_streamer);
   }

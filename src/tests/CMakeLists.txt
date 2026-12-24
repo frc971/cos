@@ -175,3 +175,8 @@ target_link_libraries(unambiguous_solver_node_test PRIVATE
 add_executable(l2_deskew_test l2_deskew_test.cc)
 target_link_libraries(l2_deskew_test PRIVATE cos::l2_deskew_node GTest::gtest_main)
 add_test(NAME l2_deskew_test COMMAND l2_deskew_test)
+
+add_executable(pathing_test pathing_test.cc)
+target_link_libraries(pathing_test PRIVATE cos::dijkstra_spline_node
+  cos::pathing_input_message cos::control_loop GTest::gtest_main)
+add_test(NAME pathing_test COMMAND pathing_test WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})

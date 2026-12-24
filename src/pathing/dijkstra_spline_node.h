@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -19,32 +20,35 @@
 namespace pathing {
 
 class CommandMessage;
+class PathingInputMessage;
 
 // Footprint, search cost, and limits on spline refinement and sampling.
 struct SplineSettings {
   double robot_radius_meters = 0;
-  double turn_penalty = 0.3;  // meters/radian, as in MotionSettings
+  double turn_penalty = 0.3;  // meters/radian
+  double preferred_clearance_meters = 0.30;
+  double clearance_weight = 3.0;
   size_t max_refinement_passes = 32;
   size_t max_control_points = 4096;
   units::meter_t sample_spacing{0.02};
 };
 
-// Footprint, command limits, and proportional control settings for path following.
 struct MotionSettings {
-  double robot_radius_meters = 0;
+  // Linear acceleration limits in m/s^2.
+  double max_acceleration = 1.5;
+  double max_deceleration = 1.5;
+  double max_lateral_acceleration = 1.5;
   units::meters_per_second_t max_translation{1};
   units::radians_per_second_t max_rotation{2};
-  double translation_gain = 1;  // 1/s
-  double heading_gain = 2;      // 1/s
+  double heading_gain = 2;  // 1/s
   units::meter_t position_tolerance{0.05};
   units::radian_t heading_tolerance{0.05235987755982989};  // 3 degrees
-  // Extra path cost in meters per radian of travel-direction change.
-  // Zero disables the penalty. The first move has no incoming direction.
-  double turn_penalty = 0.3;
 };
 
 struct SplineCommandSettings {
   MotionSettings motion;
+  std::chrono::milliseconds period{20};
+  std::chrono::milliseconds velocity_timeout{100};
   units::meter_t lookahead{0.5};
   std::chrono::milliseconds command_timeout{250};
 
@@ -75,10 +79,16 @@ class DijkstraSplineNode final : public control_loop::INode {
  private:
   auto Calculate(const frc::Pose2d& start, const frc::Pose2d& end,
                  const DijkstraPlanner& planner) const -> SplinePathMessage;
-  void CalculateCommand(const frc::Pose2d& current, const frc::Pose2d& target,
+  void CalculateCommand(const PathingInputMessage& input,
                         const DijkstraPlanner& planner,
-                        const SplinePathMessage& spline,
-                        CommandMessage& command) const;
+                        SplinePathMessage& spline, CommandMessage& command,
+                        std::chrono::steady_clock::time_point now);
+
+  struct PreviousCommand {
+    double vx, vy;
+    std::chrono::steady_clock::time_point time;
+  };
+  std::optional<PreviousCommand> previous_;
 
   std::string input_channel_;
   std::string navgrid_channel_;

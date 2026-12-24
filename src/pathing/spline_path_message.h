@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <vector>
 
@@ -22,6 +23,7 @@ class SplinePathMessage final : public control_loop::IMessage {
     return sizeof(*this) +
            (raw_route.size() + waypoints.size() + samples.size()) *
                sizeof(frc::Translation2d) +
+           (curvature.size() + target_velocity.size()) * sizeof(double) +
            splines.size() * sizeof(frc::CubicHermiteSpline);
   }
 
@@ -35,6 +37,14 @@ class SplinePathMessage final : public control_loop::IMessage {
   std::vector<frc::CubicHermiteSpline> splines;
   // Ordered points along the fitted curve for rendering.
   std::vector<frc::Translation2d> samples;
+  // One unsigned curvature (1/m) and speed (m/s) per sample.
+  std::vector<double> curvature;
+  std::vector<double> target_velocity;
+  size_t expanded_states = 0;
+  double route_cost = 0;
+  std::chrono::nanoseconds search_time{};
+  std::chrono::nanoseconds fit_time{};
+  std::chrono::nanoseconds planning_time{};
   size_t refinement_passes = 0;
 };
 

@@ -1,6 +1,8 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <utility>
@@ -22,9 +24,21 @@ class DijkstraPlanner {
     auto operator==(const Cell&) const -> bool = default;
   };
 
+  struct SearchStats {
+    size_t expanded = 0;
+    double cost = std::numeric_limits<double>::infinity();
+    std::chrono::nanoseconds elapsed{};
+  };
+  enum class Search { AStar, Dijkstra };
+
   explicit DijkstraPlanner(const streamer::NavgridMessage& navgrid,
                            double turn_penalty = 0.3,
-                           double robot_radius_meters = 0);
+                           double robot_radius_meters = 0,
+                           double preferred_clearance_meters = 0.30,
+                           double clearance_weight = 3.0);
+  // Clearance-weighted length for comparing collision-free shortcuts.
+  [[nodiscard]] auto SegmentCost(const frc::Translation2d& a,
+                                 const frc::Translation2d& b) const -> double;
   // Returns occupied cells overlapping the measured footprint. Pass these as
   // cleared to ignore them for a single plan without changing the map.
   [[nodiscard]] auto BlockedStartCells(const frc::Pose2d& pose) const
@@ -57,7 +71,8 @@ class DijkstraPlanner {
   // position replaces the start cell center for the first edge.
   [[nodiscard]] auto FindPath(
       Cell start, Cell goal, std::span<const Cell> cleared = {},
-      std::optional<frc::Translation2d> start_position = std::nullopt) const
+      std::optional<frc::Translation2d> start_position = std::nullopt,
+      SearchStats* stats = nullptr, Search search = Search::AStar) const
       -> std::vector<Cell>;
   [[nodiscard]] auto GetGrid() const -> const streamer::NavgridMessage& {
     return grid_;
@@ -66,11 +81,18 @@ class DijkstraPlanner {
  private:
   // Inclusive obstacle cell bounds for a box swept by the robot footprint.
   [[nodiscard]] auto ObstacleBounds(double min_x, double min_y, double max_x,
-                                    double max_y) const -> std::pair<Cell, Cell>;
+                                    double max_y, double extra = 0) const
+      -> std::pair<Cell, Cell>;
   [[nodiscard]] auto IsOnField(const frc::Pose2d& pose) const -> bool;
+  auto Penalty(double clearance) const -> double;
+  auto PenaltyAt(double x, double y) const -> double;
+
   streamer::NavgridMessage grid_;
   std::vector<std::vector<bool>> obstacles_;
   std::vector<uint8_t> free_edges_;
+  std::vector<double> clearance_;
+  double preferred_clearance_;
+  double clearance_weight_;
   double turn_penalty_;
   double robot_radius_;
 };
