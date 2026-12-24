@@ -290,3 +290,51 @@ publisher and drive-command consumer must be implemented separately.
 Vision-bot's live pathing visualization is enabled by default at
 `http://vision-bot:4975/navgrid`. Change `streamer.enabled` or `streamer.port`
 in `constants/vision-bot/pathing.json` to configure it.
+
+### LiDAR mount calibration
+
+For all six LiDAR-to-robot extrinsics, record one MCAP on a level floor.
+The robot origin is the spin center projected onto the floor, with +X
+forward and +Z up. Include fixed walls or objects in several directions
+for scan matching. The floor alone cannot constrain horizontal motion.
+
+1. Start stationary for about 5 seconds. Keep the floor visible over a
+   broad area with at least 15% of the returns.
+2. Drive straight forward for 2–3 m and stop. Reversing or strafing here
+   gives an incorrect yaw.
+3. Spin slowly about the robot origin, ideally a full turn. Keep the center
+   fixed. A different pivot will shift the reported X and Y offsets.
+
+Specify the motion intervals in seconds from the first cloud on the selected
+topic (default `lidar_deskewed`). For example, for a forward drive from
+5 to 10 seconds and a spin from 12 to 32 seconds, run
+
+```sh
+uv run python/lidar_extrinsics.py recording.mcap \
+  --config constants/vision-bot/lidar.json \
+  --forward 5 10 --spin 12 32 > mount.json
+```
+
+Use the exact config used by `lidar_mcap_logger`, since it transforms points
+before logging. Omit `--config` for identity. The script prints absolute
+`extrinsics` fields in meters and degrees to stdout and diagnostics to stderr.
+Review the fit before merging the fields into your config.
+
+The first 30 scans (adjust with `--scans`, capped at the first motion interval)
+provide floor tilt and height. The script uses stationary `unitree.L2Imu`
+accelerations from `lidar_imu` to identify up when available, assuming aligned
+IMU and sensor axes. The current cloud-only logger lacks that topic, so the
+default is logged +Z. For arbitrary mounts use `--up X Y Z` to give approximate
+up in **sensor** axes within 35 degrees, e.g. `--up 0 0 -1` for upside down.
+Check that a tabletop or ramp has not been mistaken for the floor.
+
+Point-to-plane ICP estimates motion between consecutive leveled scans.
+The forward displacement sets yaw. A least-squares fit to the spin trajectory
+sets X and Y. Each interval needs at least five scans. The script requires
+at least 0.5 m of forward travel and 60 degrees of rotation and rejects poor
+matches or inconsistent motion. No wheel odometry is required.
+
+For a stationary log, omit both motion intervals to get only roll, pitch
+and height. If only a level ceiling is visible, use `--ceiling` for tilt
+or `--ceiling-height METERS` with its height above the robot origin to also
+estimate Z.
