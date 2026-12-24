@@ -7,11 +7,11 @@
 #include <string>
 #include <utility>
 
-#include <frc/kinematics/struct/ChassisSpeedsStruct.h>
-#include <networktables/NetworkTableInstance.h>
-#include <networktables/StructTopic.h>
+#include <wpi/nt/NetworkTableInstance.hpp>
+#include <wpi/nt/StructTopic.hpp>
 
 #include "control_loop/control_loop.h"
+#include "control_loop/rio_velocity.h"
 #include "localization/robot_pose_receiver_node.h"
 #include "pathing/navgrid_source_node.h"
 #include "pathing/pathing_input_message.h"
@@ -36,10 +36,10 @@ constexpr char kSplineOverlay[] = "pathing:spline_overlay";
 
 class PathingInputNode final : public control_loop::INode {
  public:
-  PathingInputNode(nt::NetworkTableInstance instance, std::string_view topic)
-      : speeds_(instance.GetStructTopic<frc::ChassisSpeeds>(topic).Subscribe(
-            frc::ChassisSpeeds{}, {.periodic = 0.01, .keepDuplicates = true})) {
-  }
+  PathingInputNode(wpi::nt::NetworkTableInstance instance,
+                   std::string_view topic)
+      : speeds_(control_loop::SubscribeRioVelocity(
+            instance, topic, {.periodic = 0.01, .keepDuplicates = true})) {}
 
   auto CreateCallback()
       -> std::function<void(const control_loop::Context&)> override {
@@ -53,10 +53,10 @@ class PathingInputNode final : public control_loop::INode {
         const auto* goal = context->GetMessage<RobotPoseMessage>(kGoalSample);
         auto input = std::make_shared<PathingInputMessage>();
         const auto velocity = speeds_.GetAtomic();
-        input->snapshot_local_us = nt::Now();
+        input->snapshot_local_us = wpi::nt::Now() / 1000;
         input->velocity = velocity.value;
         input->velocity_local_us =
-            speeds_.GetTopic().Exists() ? velocity.time : 0;
+            speeds_.GetTopic().Exists() ? velocity.time / 1000 : 0;
         input->pose = pose->pose;
         input->goal = goal->pose;
         input->pose_local_us = pose->local_us;
@@ -101,7 +101,7 @@ class PathingInputNode final : public control_loop::INode {
   }
 
  private:
-  nt::StructSubscriber<frc::ChassisSpeeds> speeds_;
+  wpi::nt::StructSubscriber<wpi::math::ChassisVelocities> speeds_;
   std::mutex mutex_;
   std::vector<std::function<void(const control_loop::Context&)>> callbacks_;
 };
@@ -156,11 +156,11 @@ auto LoadPathingConfig(const std::filesystem::path& path) -> PathingConfig {
   config.command.command_timeout =
       std::chrono::milliseconds(ReadInt(json, "command_timeout_ms"));
   config.command.lookahead =
-      units::meter_t{json.at("lookahead_m").get<double>()};
-  config.command.motion.max_translation =
-      units::meters_per_second_t{json.at("max_translation_mps").get<double>()};
-  config.command.motion.max_rotation =
-      units::radians_per_second_t{json.at("max_rotation_radps").get<double>()};
+      wpi::units::meter_t{json.at("lookahead_m").get<double>()};
+  config.command.motion.max_translation = wpi::units::meters_per_second_t{
+      json.at("max_translation_mps").get<double>()};
+  config.command.motion.max_rotation = wpi::units::radians_per_second_t{
+      json.at("max_rotation_radps").get<double>()};
   return config;
 }
 
@@ -191,7 +191,7 @@ auto ConfigurePathing(control_loop::ControlLoop& loop,
         "Pathing NT topics must be absolute and distinct");
 
   const auto navgrid = streamer::NavgridMessage::Load(config.navgrid_path);
-  const auto instance = nt::NetworkTableInstance::GetDefault();
+  const auto instance = wpi::nt::NetworkTableInstance::GetDefault();
   auto spline = std::make_shared<DijkstraSplineNode>(
       kInput, NavgridSourceNode::kNavgrid, kCommand, config.spline,
       config.command);

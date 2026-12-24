@@ -29,7 +29,7 @@ class NavgridLidarNode final : public control_loop::INode {
  private:
   struct Scan {
     std::shared_ptr<lidar::L2LidarMessage> cloud;
-    frc::Pose2d robot_pose;
+    wpi::math::Pose2d robot_pose;
   };
 
   std::vector<control_loop::MessageDescriptor> dependencies_;

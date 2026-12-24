@@ -2,15 +2,18 @@
 
 #include <algorithm>
 
+#include "control_loop/rio_velocity.h"
+
 namespace lidar {
 
-RobotVelocityReceiver::RobotVelocityReceiver(nt::NetworkTableInstance instance)
+RobotVelocityReceiver::RobotVelocityReceiver(
+    wpi::nt::NetworkTableInstance instance)
     : instance_(instance),
-      speeds_(instance.GetStructTopic<frc::ChassisSpeeds>("/DriveState/Speeds")
-                  .Subscribe(frc::ChassisSpeeds{}, {.pollStorage = 256,
-                                                    .periodic = 0.01,
-                                                    .sendAll = true,
-                                                    .keepDuplicates = true})) {}
+      speeds_(control_loop::SubscribeRioVelocity(instance, "/DriveState/Speeds",
+                                                 {.pollStorage = 256,
+                                                  .periodic = 0.01,
+                                                  .sendAll = true,
+                                                  .keepDuplicates = true})) {}
 
 auto RobotVelocityReceiver::Read() -> std::vector<VelocitySample> {
   std::scoped_lock lock(mutex_);
@@ -21,8 +24,8 @@ auto RobotVelocityReceiver::Read() -> std::vector<VelocitySample> {
     return {};
   }
   for (const auto& update : updates) {
-    // NT converts the publisher's FPGA capture timestamp to local wpi::Now().
-    const double stamp = update.time * 1e-6;
+    // NT converts the publisher's FPGA capture timestamp to local wpi::util::Now().
+    const double stamp = update.time * 1e-9;
     const Eigen::Vector2d velocity{update.value.vx.value(),
                                    update.value.vy.value()};
     if (update.time <= 0 || !velocity.allFinite()) {

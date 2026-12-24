@@ -121,7 +121,7 @@ DijkstraPlanner::DijkstraPlanner(const streamer::NavgridMessage& navgrid,
   }
 }
 
-auto DijkstraPlanner::IsOnField(const frc::Pose2d& pose) const -> bool {
+auto DijkstraPlanner::IsOnField(const wpi::math::Pose2d& pose) const -> bool {
   return pose.X().value() >= 0 && pose.X().value() < grid_.field_size_x &&
          pose.Y().value() >= 0 && pose.Y().value() < grid_.field_size_y;
 }
@@ -143,7 +143,7 @@ auto DijkstraPlanner::ObstacleBounds(double min_x, double min_y, double max_x,
           {index(max_x + radius, 1, width), index(max_y + radius, 1, height)}};
 }
 
-auto DijkstraPlanner::BlockedStartCells(const frc::Pose2d& pose) const
+auto DijkstraPlanner::BlockedStartCells(const wpi::math::Pose2d& pose) const
     -> std::vector<Cell> {
   if (!IsOnField(pose))
     return {};
@@ -170,7 +170,7 @@ auto DijkstraPlanner::BlockedStartCells(const frc::Pose2d& pose) const
   return cleared;
 }
 
-auto DijkstraPlanner::IsValidStartPose(const frc::Pose2d& pose,
+auto DijkstraPlanner::IsValidStartPose(const wpi::math::Pose2d& pose,
                                        std::span<const Cell> cleared) const
     -> bool {
   return IsOnField(pose) && std::isfinite(pose.Rotation().Radians().value()) &&
@@ -179,7 +179,7 @@ auto DijkstraPlanner::IsValidStartPose(const frc::Pose2d& pose,
                     pose.Y().value(), cleared));
 }
 
-auto DijkstraPlanner::IsValidPose(const frc::Pose2d& pose,
+auto DijkstraPlanner::IsValidPose(const wpi::math::Pose2d& pose,
                                   std::span<const Cell> cleared) const -> bool {
   return IsOnField(pose) && std::isfinite(pose.Rotation().Radians().value()) &&
          IsFree(CellFor(pose), cleared) &&
@@ -188,19 +188,19 @@ auto DijkstraPlanner::IsValidPose(const frc::Pose2d& pose,
                     pose.Y().value(), cleared));
 }
 
-auto DijkstraPlanner::CellFor(const frc::Pose2d& pose) const -> Cell {
+auto DijkstraPlanner::CellFor(const wpi::math::Pose2d& pose) const -> Cell {
   return {.x = static_cast<int>(pose.X().value() / grid_.node_size_meters),
           .y = static_cast<int>(pose.Y().value() / grid_.node_size_meters)};
 }
 
-auto DijkstraPlanner::Center(Cell cell) const -> frc::Translation2d {
+auto DijkstraPlanner::Center(Cell cell) const -> wpi::math::Translation2d {
   const double size = grid_.node_size_meters;
-  return {units::meter_t{(cell.x * size +
-                          std::min((cell.x + 1) * size, grid_.field_size_x)) /
-                         2},
-          units::meter_t{(cell.y * size +
-                          std::min((cell.y + 1) * size, grid_.field_size_y)) /
-                         2}};
+  return {wpi::units::meter_t{(cell.x * size + std::min((cell.x + 1) * size,
+                                                        grid_.field_size_x)) /
+                              2},
+          wpi::units::meter_t{(cell.y * size + std::min((cell.y + 1) * size,
+                                                        grid_.field_size_y)) /
+                              2}};
 }
 
 auto DijkstraPlanner::IsBoxFree(double min_x, double min_y, double max_x,
@@ -336,8 +336,9 @@ auto DijkstraPlanner::PenaltyAt(double x, double y) const -> double {
   return std::lerp(row(j), row(std::min(j + 1, height - 1)), v - j);
 }
 
-auto DijkstraPlanner::SegmentCost(const frc::Translation2d& a,
-                                  const frc::Translation2d& b) const -> double {
+auto DijkstraPlanner::SegmentCost(const wpi::math::Translation2d& a,
+                                  const wpi::math::Translation2d& b) const
+    -> double {
   const double length = a.Distance(b).value();
   if (clearance_.empty() || length == 0)
     return length;
@@ -352,11 +353,10 @@ auto DijkstraPlanner::SegmentCost(const frc::Translation2d& a,
   return length * cost / steps;
 }
 
-auto DijkstraPlanner::FindPath(Cell start, Cell goal,
-                               std::span<const Cell> cleared,
-                               std::optional<frc::Translation2d> start_position,
-                               SearchStats* stats, Search search) const
-    -> std::vector<Cell> {
+auto DijkstraPlanner::FindPath(
+    Cell start, Cell goal, std::span<const Cell> cleared,
+    std::optional<wpi::math::Translation2d> start_position, SearchStats* stats,
+    Search search) const -> std::vector<Cell> {
   const int width = static_cast<int>(grid_.navgrid.front().size());
   const auto begin = std::chrono::steady_clock::now();
   size_t expanded = 0;

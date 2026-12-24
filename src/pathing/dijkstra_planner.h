@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-#include <frc/geometry/Pose2d.h>
+#include <wpi/math/geometry/Pose2d.hpp>
 
 #include "streamer/navgrid_message.h"
 
@@ -37,23 +37,24 @@ class DijkstraPlanner {
                            double preferred_clearance_meters = 0.30,
                            double clearance_weight = 3.0);
   // Clearance-weighted length for comparing collision-free shortcuts.
-  [[nodiscard]] auto SegmentCost(const frc::Translation2d& a,
-                                 const frc::Translation2d& b) const -> double;
+  [[nodiscard]] auto SegmentCost(const wpi::math::Translation2d& a,
+                                 const wpi::math::Translation2d& b) const
+      -> double;
   // Returns occupied cells overlapping the measured footprint. Pass these as
   // cleared to ignore them for a single plan without changing the map.
-  [[nodiscard]] auto BlockedStartCells(const frc::Pose2d& pose) const
+  [[nodiscard]] auto BlockedStartCells(const wpi::math::Pose2d& pose) const
       -> std::vector<Cell>;
   // Checks the measured start position and heading, including footprint clearance.
-  [[nodiscard]] auto IsValidStartPose(const frc::Pose2d& pose,
+  [[nodiscard]] auto IsValidStartPose(const wpi::math::Pose2d& pose,
                                       std::span<const Cell> cleared) const
       -> bool;
   // Checks the exact pose and the center of its containing cell.
-  [[nodiscard]] auto IsValidPose(const frc::Pose2d& pose,
+  [[nodiscard]] auto IsValidPose(const wpi::math::Pose2d& pose,
                                  std::span<const Cell> cleared = {}) const
       -> bool;
   // CellFor requires an in-bounds pose.
-  [[nodiscard]] auto CellFor(const frc::Pose2d& pose) const -> Cell;
-  [[nodiscard]] auto Center(Cell cell) const -> frc::Translation2d;
+  [[nodiscard]] auto CellFor(const wpi::math::Pose2d& pose) const -> Cell;
+  [[nodiscard]] auto Center(Cell cell) const -> wpi::math::Translation2d;
   // Tests footprint clearance at the cell center.
   [[nodiscard]] auto IsFree(Cell cell, std::span<const Cell> cleared = {}) const
       -> bool;
@@ -71,7 +72,7 @@ class DijkstraPlanner {
   // position replaces the start cell center for the first edge.
   [[nodiscard]] auto FindPath(
       Cell start, Cell goal, std::span<const Cell> cleared = {},
-      std::optional<frc::Translation2d> start_position = std::nullopt,
+      std::optional<wpi::math::Translation2d> start_position = std::nullopt,
       SearchStats* stats = nullptr, Search search = Search::AStar) const
       -> std::vector<Cell>;
   [[nodiscard]] auto GetGrid() const -> const streamer::NavgridMessage& {
@@ -83,7 +84,7 @@ class DijkstraPlanner {
   [[nodiscard]] auto ObstacleBounds(double min_x, double min_y, double max_x,
                                     double max_y, double extra = 0) const
       -> std::pair<Cell, Cell>;
-  [[nodiscard]] auto IsOnField(const frc::Pose2d& pose) const -> bool;
+  [[nodiscard]] auto IsOnField(const wpi::math::Pose2d& pose) const -> bool;
   auto Penalty(double clearance) const -> double;
   auto PenaltyAt(double x, double y) const -> double;
 

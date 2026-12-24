@@ -2,9 +2,9 @@
 
 #include <mutex>
 
-#include <frc/kinematics/struct/ChassisSpeedsStruct.h>
-#include <networktables/NetworkTableInstance.h>
-#include <networktables/StructTopic.h>
+#include <wpi/math/kinematics/struct/ChassisVelocitiesStruct.hpp>
+#include <wpi/nt/NetworkTableInstance.hpp>
+#include <wpi/nt/StructTopic.hpp>
 
 #include "lidar/l2_deskew_node.h"
 
@@ -14,12 +14,12 @@ namespace lidar {
 // samples between scans, including repeated speeds while driving straight.
 class RobotVelocityReceiver {
  public:
-  explicit RobotVelocityReceiver(nt::NetworkTableInstance instance);
+  explicit RobotVelocityReceiver(wpi::nt::NetworkTableInstance instance);
   auto Read() -> std::vector<VelocitySample>;
 
  private:
-  nt::NetworkTableInstance instance_;
-  nt::StructSubscriber<frc::ChassisSpeeds> speeds_;
+  wpi::nt::NetworkTableInstance instance_;
+  wpi::nt::StructSubscriber<wpi::math::ChassisVelocities> speeds_;
   std::mutex mutex_;
   std::vector<VelocitySample> history_;
 };

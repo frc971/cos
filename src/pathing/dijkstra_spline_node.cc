@@ -23,19 +23,19 @@ constexpr int kCollisionDepth = 16;
 constexpr size_t kMaxSamples = 100000;
 
 struct Knot {
-  frc::Translation2d point;
+  wpi::math::Translation2d point;
   double along;
 };
 
-auto Point(const frc::Translation2d& point) -> cv::Point2d {
+auto Point(const wpi::math::Translation2d& point) -> cv::Point2d {
   return {point.X().value(), point.Y().value()};
 }
 
-auto Translation(cv::Point2d point) -> frc::Translation2d {
-  return {units::meter_t{point.x}, units::meter_t{point.y}};
+auto Translation(cv::Point2d point) -> wpi::math::Translation2d {
+  return {wpi::units::meter_t{point.x}, wpi::units::meter_t{point.y}};
 }
 
-auto Controls(const frc::CubicHermiteSpline& spline) -> Bezier {
+auto Controls(const wpi::math::CubicHermiteSpline& spline) -> Bezier {
   const auto& a = spline.GetInitialControlVector();
   const auto& b = spline.GetFinalControlVector();
   return {cv::Point2d{a.x[0], a.y[0]},
@@ -81,7 +81,8 @@ auto IsClear(const DijkstraPlanner& planner, const Bezier& b,
 // Control-polygon length bounds arc length, so emitted points are at most the
 // requested arc distance apart. Keep independent depth and allocation bounds.
 auto Sample(const Bezier& b, double spacing,
-            std::vector<frc::Translation2d>& samples, int depth = 0) -> bool {
+            std::vector<wpi::math::Translation2d>& samples, int depth = 0)
+    -> bool {
   double length = 0;
   for (size_t i = 1; i < b.size(); ++i)
     length += cv::norm(b[i] - b[i - 1]);
@@ -103,7 +104,7 @@ auto Sample(const Bezier& b, double spacing,
 // overshoot even as points are inserted. Scale Hermite derivatives back to each
 // segment's local [0, 1] parameter after solving for shared dP/ds derivatives.
 auto Fit(const std::vector<Knot>& knots)
-    -> std::vector<frc::CubicHermiteSpline> {
+    -> std::vector<wpi::math::CubicHermiteSpline> {
   const size_t count = knots.size();
   std::vector<double> h;
   for (size_t i = 1; i < count; ++i)
@@ -131,13 +132,14 @@ auto Fit(const std::vector<Knot>& knots)
   derivative.back() = rhs.back() / diagonal.back();
   for (size_t i = count - 1; i-- > 0;)
     derivative[i] = (rhs[i] - derivative[i + 1] * upper[i]) / diagonal[i];
-  std::vector<frc::CubicHermiteSpline> splines;
+  std::vector<wpi::math::CubicHermiteSpline> splines;
   for (size_t i = 0; i + 1 < count; ++i) {
     const auto a = Point(knots[i].point), b = Point(knots[i + 1].point);
     const auto da = derivative[i] * h[i], db = derivative[i + 1] * h[i];
-    splines.emplace_back(
-        wpi::array<double, 2>{a.x, da.x}, wpi::array<double, 2>{b.x, db.x},
-        wpi::array<double, 2>{a.y, da.y}, wpi::array<double, 2>{b.y, db.y});
+    splines.emplace_back(wpi::util::array<double, 2>{a.x, da.x},
+                         wpi::util::array<double, 2>{b.x, db.x},
+                         wpi::util::array<double, 2>{a.y, da.y},
+                         wpi::util::array<double, 2>{b.y, db.y});
   }
   return splines;
 }
@@ -145,7 +147,7 @@ auto Fit(const std::vector<Knot>& knots)
 // Insert a previously omitted raw vertex, or bisect along the original route.
 // Knots retain source arc positions even when the fitted curve takes shortcuts.
 auto Refine(const Knot& a, const Knot& b,
-            const std::vector<frc::Translation2d>& raw,
+            const std::vector<wpi::math::Translation2d>& raw,
             const std::vector<double>& along) -> Knot {
   const double middle = (a.along + b.along) / 2;
   size_t best = raw.size();
@@ -167,8 +169,8 @@ auto Refine(const Knot& a, const Knot& b,
           .along = middle};
 }
 auto SampleFit(const DijkstraPlanner& planner, double spacing,
-               const std::vector<frc::CubicHermiteSpline>& curves,
-               std::vector<frc::Translation2d>& points,
+               const std::vector<wpi::math::CubicHermiteSpline>& curves,
+               std::vector<wpi::math::Translation2d>& points,
                std::vector<double>& costs) -> bool {
   points.push_back(Translation(Controls(curves.front()).front()));
   for (const auto& curve : curves) {
@@ -212,7 +214,7 @@ void ImproveClearance(const DijkstraPlanner& planner,
   for (const auto& curve : curves)
     if (!IsClear(planner, Controls(curve), cleared))
       return;
-  std::vector<frc::Translation2d> points;
+  std::vector<wpi::math::Translation2d> points;
   std::vector<double> candidate;
   if (!SampleFit(planner, settings.sample_spacing.value(), curves, points,
                  candidate) ||
@@ -369,8 +371,8 @@ void DijkstraSplineNode::EnableSplineDebug(std::string_view spline_channel,
                              typeid(streamer::PolylineMessage));
 }
 
-auto DijkstraSplineNode::Calculate(const frc::Pose2d& start,
-                                   const frc::Pose2d& end,
+auto DijkstraSplineNode::Calculate(const wpi::math::Pose2d& start,
+                                   const wpi::math::Pose2d& end,
                                    const DijkstraPlanner& planner) const
     -> SplinePathMessage {
   SplinePathMessage output;
@@ -388,7 +390,7 @@ auto DijkstraSplineNode::Calculate(const frc::Pose2d& start,
   output.status = SplineStatus::NoPath;
   if (route.empty())
     return output;
-  const auto append = [&](const frc::Translation2d& point) -> void {
+  const auto append = [&](const wpi::math::Translation2d& point) -> void {
     if (output.raw_route.empty() ||
         point.Distance(output.raw_route.back()).value() != 0)
       output.raw_route.push_back(point);
@@ -506,8 +508,7 @@ void DijkstraSplineNode::CalculateCommand(
       break;
   }
   const auto& motion = command_settings_.motion;
-  const auto field = frc::ChassisSpeeds::FromRobotRelativeSpeeds(
-      input.velocity, current.Rotation());
+  const auto field = input.velocity.ToFieldRelative(current.Rotation());
   const cv::Point2d measured{field.vx.value(), field.vy.value()};
   if (previous_ && (now <= previous_->time ||
                     now - previous_->time > command_settings_.velocity_timeout))
@@ -542,7 +543,7 @@ void DijkstraSplineNode::CalculateCommand(
       return;
     }
     double walked = 0;
-    std::optional<frc::Translation2d> lookahead;
+    std::optional<wpi::math::Translation2d> lookahead;
     for (size_t i = 1; i < samples.size(); ++i) {
       const double length = samples[i].Distance(samples[i - 1]).value();
       if (length == 0)

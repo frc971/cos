@@ -39,13 +39,15 @@ auto StatusName(CommandStatus status) -> const char* {
 
 NetworkTablesCommandStreamerNode::NetworkTablesCommandStreamerNode(
     std::string_view input_channel, std::string_view command_topic,
-    std::chrono::milliseconds period, nt::NetworkTableInstance instance)
+    std::chrono::milliseconds period, wpi::nt::NetworkTableInstance instance)
     : input_channel_(input_channel),
       dependencies_{{input_channel, typeid(CommandMessage)}},
       instance_(instance),
-      publisher_(instance.GetDoubleArrayTopic(command_topic).Publish(
-          {.periodic = std::chrono::duration<double>(period).count(),
-           .keepDuplicates = true})) {}
+      publisher_(
+          instance.GetDoubleArrayTopic(command_topic)
+              .Publish(
+                  {.periodic = std::chrono::duration<double>(period).count(),
+                   .keepDuplicates = true})) {}
 
 auto NetworkTablesCommandStreamerNode::CreateCallback()
     -> std::function<void(const control_loop::Context&)> {
@@ -93,7 +95,9 @@ void NetworkTablesCommandStreamerNode::Publish(const CommandMessage& command) {
   const auto offset = instance_.GetServerTimeOffset();
   if (!instance_.IsConnected() || !offset)
     status = CommandStatus::Disconnected;
-  const std::int64_t now = nt::Now();
+  // NT uses nanoseconds. Keep all three timestamps in the command payload
+  // in microseconds for the existing roboRIO watchdog.
+  const std::int64_t now = wpi::nt::Now();
   const bool following = status == CommandStatus::Following;
   const auto timestamps =
       command.input_timestamps.value_or(CommandMessage::InputTimestamps{});
@@ -104,7 +108,7 @@ void NetworkTablesCommandStreamerNode::Publish(const CommandMessage& command) {
       static_cast<double>(status),
       static_cast<double>(std::max(std::int64_t{0}, timestamps.pose_server_us)),
       static_cast<double>(std::max(std::int64_t{0}, timestamps.goal_server_us)),
-      offset ? static_cast<double>(now + *offset) : 0};
+      offset ? static_cast<double>((now + *offset) / 1000) : 0};
   publisher_.Set(frame, now);
   instance_.Flush();
   if (last_status_ != status) {

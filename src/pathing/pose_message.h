@@ -1,6 +1,6 @@
 #pragma once
 
-#include <frc/geometry/Pose2d.h>
+#include <wpi/math/geometry/Pose2d.hpp>
 
 #include "control_loop/message.h"
 
@@ -9,12 +9,12 @@ namespace pathing {
 // A field-relative pose used on either the measured-pose or goal channel.
 class PoseMessage final : public control_loop::IMessage {
  public:
-  explicit PoseMessage(frc::Pose2d pose) : pose(pose) {}
+  explicit PoseMessage(wpi::math::Pose2d pose) : pose(pose) {}
   auto GetType() -> const std::type_info& override {
     return typeid(PoseMessage);
   }
   auto GetSize() -> size_t override { return sizeof(*this); }
-  frc::Pose2d pose;
+  wpi::math::Pose2d pose;
 };
 
 }  // namespace pathing

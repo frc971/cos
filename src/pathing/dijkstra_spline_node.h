@@ -8,10 +8,10 @@
 #include <string>
 #include <vector>
 
-#include <units/angle.h>
-#include <units/angular_velocity.h>
-#include <units/length.h>
-#include <units/velocity.h>
+#include <wpi/units/angle.hpp>
+#include <wpi/units/angular_velocity.hpp>
+#include <wpi/units/length.hpp>
+#include <wpi/units/velocity.hpp>
 
 #include "control_loop/node.h"
 #include "pathing/dijkstra_planner.h"
@@ -30,7 +30,7 @@ struct SplineSettings {
   double clearance_weight = 3.0;
   size_t max_refinement_passes = 32;
   size_t max_control_points = 4096;
-  units::meter_t sample_spacing{0.02};
+  wpi::units::meter_t sample_spacing{0.02};
 };
 
 struct MotionSettings {
@@ -38,18 +38,18 @@ struct MotionSettings {
   double max_acceleration = 1.5;
   double max_deceleration = 1.5;
   double max_lateral_acceleration = 1.5;
-  units::meters_per_second_t max_translation{1};
-  units::radians_per_second_t max_rotation{2};
+  wpi::units::meters_per_second_t max_translation{1};
+  wpi::units::radians_per_second_t max_rotation{2};
   double heading_gain = 2;  // 1/s
-  units::meter_t position_tolerance{0.05};
-  units::radian_t heading_tolerance{0.05235987755982989};  // 3 degrees
+  wpi::units::meter_t position_tolerance{0.05};
+  wpi::units::radian_t heading_tolerance{0.05235987755982989};  // 3 degrees
 };
 
 struct SplineCommandSettings {
   MotionSettings motion;
   std::chrono::milliseconds period{20};
   std::chrono::milliseconds velocity_timeout{100};
-  units::meter_t lookahead{0.5};
+  wpi::units::meter_t lookahead{0.5};
   std::chrono::milliseconds command_timeout{250};
 
   [[nodiscard]] auto IsValid() const -> bool;
@@ -77,7 +77,7 @@ class DijkstraSplineNode final : public control_loop::INode {
                             callback) override;
 
  private:
-  auto Calculate(const frc::Pose2d& start, const frc::Pose2d& end,
+  auto Calculate(const wpi::math::Pose2d& start, const wpi::math::Pose2d& end,
                  const DijkstraPlanner& planner) const -> SplinePathMessage;
   void CalculateCommand(const PathingInputMessage& input,
                         const DijkstraPlanner& planner,

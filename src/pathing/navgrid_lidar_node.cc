@@ -39,8 +39,9 @@ auto NavgridLidarNode::CreateCallback()
         for (const auto& [cloud, robot_pose] : scans_) {
           for (const unilidar_sdk2::PointUnitree& point : cloud->cloud.points) {
             if (point.z > 0.1 && point.z < 0.2) {
-              frc::Transform2d transform(
-                  {units::meter_t{point.x}, units::meter_t{point.y}}, {});
+              wpi::math::Transform2d transform(
+                  {wpi::units::meter_t{point.x}, wpi::units::meter_t{point.y}},
+                  {});
               navgrid->SetBlocked(robot_pose.TransformBy(transform));
             }
           }

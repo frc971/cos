@@ -1,13 +1,17 @@
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <iostream>
 #include <limits>
 #include <numbers>
 #include <random>
 
 #include <gtest/gtest.h>
+#include <wpi/nt/RawTopic.hpp>
 
+#include "control_loop/rio_velocity.h"
 #include "pathing/command_message.h"
 #include "pathing/dijkstra_spline_node.h"
 #include "pathing/pathing_input_message.h"
@@ -19,13 +23,37 @@ using Cell = DijkstraPlanner::Cell;
 using Grid = streamer::NavgridMessage;
 using Status = CommandMessage::Status;
 
+TEST(PathingTelemetry, Reads2026ChassisSpeedsWithCaptureTimestamp) {
+  auto instance = wpi::nt::NetworkTableInstance::Create();
+  {
+    constexpr auto topic = "/DriveState/Speeds";
+    auto subscriber = control_loop::SubscribeRioVelocity(instance, topic, {});
+    auto publisher =
+        instance.GetRawTopic(topic).Publish("struct:ChassisSpeeds");
+    // Three little-endian doubles as published by the Java roboRIO.
+    constexpr std::array<std::uint8_t, 24> payload{
+        0, 0, 0, 0, 0, 0, 0xf0, 0x3f,   // 1.0
+        0, 0, 0, 0, 0, 0, 0,    0xc0,   // -2.0
+        0, 0, 0, 0, 0, 0, 0xe0, 0x3f};  // 0.5
+    const auto stamp = wpi::nt::Now();
+    publisher.Set(payload, stamp);
+    const auto sample = subscriber.GetAtomic();
+    EXPECT_EQ(sample.time, stamp);
+    EXPECT_EQ(sample.value.vx.value(), 1.0);
+    EXPECT_EQ(sample.value.vy.value(), -2.0);
+    EXPECT_EQ(sample.value.omega.value(), 0.5);
+    EXPECT_EQ(subscriber.ReadQueue().size(), 1u);
+  }
+  wpi::nt::NetworkTableInstance::Destroy(instance);
+}
+
 auto OpenGrid() -> Grid {
   return {6, 4, 0.2, std::vector<std::vector<bool>>(20, std::vector<bool>(30))};
 }
 
-auto Pose(double x, double y, double angle = 0) -> frc::Pose2d {
-  return {units::meter_t{x}, units::meter_t{y},
-          frc::Rotation2d{units::radian_t{angle}}};
+auto Pose(double x, double y, double angle = 0) -> wpi::math::Pose2d {
+  return {wpi::units::meter_t{x}, wpi::units::meter_t{y},
+          wpi::math::Rotation2d{wpi::units::radian_t{angle}}};
 }
 
 TEST(PathingSearch, MatchesDijkstraWithTurnsAndClearance) {
@@ -76,7 +104,8 @@ class Harness {
   explicit Harness(Grid map = OpenGrid(), double radius = 0.08)
       : grid(std::make_shared<Grid>(std::move(map))),
         node("input", "grid", "command", {.robot_radius_meters = radius},
-             {.motion = {.max_translation = units::meters_per_second_t{2}}}) {
+             {.motion = {.max_translation =
+                             wpi::units::meters_per_second_t{2}}}) {
     node.EnableSplineDebug("spline", "overlay");
     input.status = PathingInputMessage::Status::Available;
     input.pose = Pose(1.1, 1.9);
@@ -135,7 +164,7 @@ TEST(PathingFollower, StartsFromRestAndLimitsReversal) {
   auto c = h.Run();
   ASSERT_EQ(c.status, Status::Following);
   EXPECT_NEAR(c.vx, 0.03, 1e-6);
-  h.input.velocity.vx = units::meters_per_second_t{c.vx};
+  h.input.velocity.vx = wpi::units::meters_per_second_t{c.vx};
   c = h.Run(10ms);
   EXPECT_NEAR(c.vx, 0.045, 1e-6);
   h.input.goal = Pose(0.5, 1.9);
@@ -148,7 +177,7 @@ TEST(PathingFollower, StartsFromRestAndLimitsReversal) {
 TEST(PathingFollower, RotatesMeasuredVelocityAndStopsOnBadInput) {
   Harness h;
   h.input.pose = Pose(1.1, 1.9, std::numbers::pi / 2);
-  h.input.velocity.vy = units::meters_per_second_t{-1};
+  h.input.velocity.vy = wpi::units::meters_per_second_t{-1};
   EXPECT_NEAR(h.Run().vx, 1.03, 1e-6);
   for (auto stamp : {0, 899999, 1000001}) {
     h.input.velocity_local_us = stamp;
@@ -163,14 +192,14 @@ TEST(PathingFollower, RotatesMeasuredVelocityAndStopsOnBadInput) {
   EXPECT_EQ(h.Run().status, Status::StaleInput);
   h.input.goal_local_us = 1000000;
   h.input.velocity.vx =
-      units::meters_per_second_t{std::numeric_limits<double>::quiet_NaN()};
+      wpi::units::meters_per_second_t{std::numeric_limits<double>::quiet_NaN()};
   EXPECT_EQ(h.Run().status, Status::InvalidInput);
 }
 
 TEST(PathingFollower, BrakesAndRespectsHoldInterval) {
   Harness h;
   h.input.goal = Pose(1.2, 1.9);
-  h.input.velocity.vx = units::meters_per_second_t{1};
+  h.input.velocity.vx = wpi::units::meters_per_second_t{1};
   const auto c = h.Run();
   ASSERT_EQ(c.status, Status::Following);
   EXPECT_LE(c.vx, 0.4 + 1e-8);
@@ -183,7 +212,7 @@ TEST(PathingFollower, DrivesToGoalWithRepeatedReplanning) {
   double x = 1.1, speed = 0, peak = 0;
   for (int cycle = 0; cycle < 400; ++cycle) {
     h.input.pose = Pose(x, 1.9);
-    h.input.velocity.vx = units::meters_per_second_t{speed};
+    h.input.velocity.vx = wpi::units::meters_per_second_t{speed};
     const auto command = h.Run();
     if (command.status == Status::ReachedGoal) {
       EXPECT_GT(peak, 1.8);
@@ -217,8 +246,8 @@ TEST(PathingFollower, DrivesAroundObstacleWithClearHoldSegments) {
     ASSERT_EQ(command.status, Status::Following) << x << ", " << y;
     ASSERT_TRUE(
         geometry.IsVisible(x, y, x + command.vx * 0.25, y + command.vy * 0.25));
-    h.input.velocity.vx = units::meters_per_second_t{command.vx};
-    h.input.velocity.vy = units::meters_per_second_t{command.vy};
+    h.input.velocity.vx = wpi::units::meters_per_second_t{command.vx};
+    h.input.velocity.vy = wpi::units::meters_per_second_t{command.vy};
     x += command.vx * 0.02;
     y += command.vy * 0.02;
   }

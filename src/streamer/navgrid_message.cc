@@ -24,7 +24,7 @@ void NavgridMessage::Clear() {
   robot_cell.reset();
 }
 
-void NavgridMessage::SetBlocked(const frc::Pose2d& pose) {
+void NavgridMessage::SetBlocked(const wpi::math::Pose2d& pose) {
   const double x = pose.X().value();
   const double y = pose.Y().value();
   if (!(x >= 0 && x < field_size_x && y >= 0 && y < field_size_y &&

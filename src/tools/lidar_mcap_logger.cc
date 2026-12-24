@@ -46,9 +46,9 @@ auto main(int argc, char** argv) -> int {
     lidar::L2DeskewNode::VelocitySource velocities;
     const int team = absl::GetFlag(FLAGS_team);
     if (team > 0) {
-      auto instance = nt::NetworkTableInstance::GetDefault();
-      instance.StartClient4("lidar_mcap_logger");
-      instance.SetServerTeam(team);
+      auto instance = wpi::nt::NetworkTableInstance::GetDefault();
+      instance.StartClient("lidar_mcap_logger");
+      instance.SetServerTeam(std::to_string(team));
       auto receiver = std::make_shared<lidar::RobotVelocityReceiver>(instance);
       velocities = [receiver] { return receiver->Read(); };
     }

@@ -5,8 +5,8 @@
 #include <optional>
 #include <vector>
 
-#include <frc/geometry/Pose2d.h>
 #include <opencv2/core/types.hpp>
+#include <wpi/math/geometry/Pose2d.hpp>
 
 #include "control_loop/message.h"
 
@@ -30,7 +30,7 @@ class NavgridMessage final : public control_loop::IMessage {
   void Clear();
 
   // Marks the cell at the pose's field position. Ignores positions outside the grid.
-  void SetBlocked(const frc::Pose2d& pose);
+  void SetBlocked(const wpi::math::Pose2d& pose);
 
   auto GetType() -> const std::type_info& override {
     return typeid(NavgridMessage);

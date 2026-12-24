@@ -4,8 +4,8 @@
 #include <cstddef>
 #include <vector>
 
-#include <frc/geometry/Translation2d.h>
-#include <frc/spline/CubicHermiteSpline.h>
+#include <wpi/math/geometry/Translation2d.hpp>
+#include <wpi/math/spline/CubicHermiteSpline.hpp>
 
 #include "control_loop/message.h"
 
@@ -22,21 +22,21 @@ class SplinePathMessage final : public control_loop::IMessage {
   auto GetSize() -> size_t override {
     return sizeof(*this) +
            (raw_route.size() + waypoints.size() + samples.size()) *
-               sizeof(frc::Translation2d) +
+               sizeof(wpi::math::Translation2d) +
            (curvature.size() + target_velocity.size()) * sizeof(double) +
-           splines.size() * sizeof(frc::CubicHermiteSpline);
+           splines.size() * sizeof(wpi::math::CubicHermiteSpline);
   }
 
   Status status = Status::InvalidInput;
   // Grid route before visibility simplification. Retained if fitting fails.
-  std::vector<frc::Translation2d> raw_route;
+  std::vector<wpi::math::Translation2d> raw_route;
   // Interpolation knots, including any points inserted during refinement.
-  std::vector<frc::Translation2d> waypoints;
+  std::vector<wpi::math::Translation2d> waypoints;
   // Evaluate segment i at t in [0, 1]; rotations are travel tangents.
   // Joins are C2 in cumulative waypoint-chord length, not segment index.
-  std::vector<frc::CubicHermiteSpline> splines;
+  std::vector<wpi::math::CubicHermiteSpline> splines;
   // Ordered points along the fitted curve for rendering.
-  std::vector<frc::Translation2d> samples;
+  std::vector<wpi::math::Translation2d> samples;
   // One unsigned curvature (1/m) and speed (m/s) per sample.
   std::vector<double> curvature;
   std::vector<double> target_velocity;

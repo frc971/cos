@@ -15,7 +15,7 @@
 #include "absl/log/log.h"
 #include "nlohmann/json.hpp"
 #include "unitree_lidar_sdk.h"
-#include "wpi/timestamp.h"
+#include "wpi/util/timestamp.hpp"
 
 namespace lidar {
 namespace {
@@ -141,7 +141,7 @@ void L2LidarNode::Start() {
           }
         }
       } else if (packet_type == LIDAR_POINT_DATA_PACKET_TYPE) {
-        const double arrival = wpi::Now() * 1e-6;
+        const double arrival = wpi::util::Now() * 1e-9;
         unilidar_sdk2::PointCloudUnitree cloud;
         if (reader_->getPointCloud(cloud) && !cloud.points.empty() &&
             std::isfinite(cloud.stamp)) {

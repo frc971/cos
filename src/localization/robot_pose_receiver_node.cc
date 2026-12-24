@@ -4,14 +4,13 @@
 
 namespace localization {
 
-RobotPoseReceiverNode::RobotPoseReceiverNode(nt::NetworkTableInstance instance,
-                                             std::string_view pose_topic,
-                                             std::string_view output_channel,
-                                             std::chrono::milliseconds period)
+RobotPoseReceiverNode::RobotPoseReceiverNode(
+    wpi::nt::NetworkTableInstance instance, std::string_view pose_topic,
+    std::string_view output_channel, std::chrono::milliseconds period)
     : publications_{{output_channel, typeid(RobotPoseMessage)}},
-      pose_(instance.GetStructTopic<frc::Pose2d>(pose_topic)
+      pose_(instance.GetStructTopic<wpi::math::Pose2d>(pose_topic)
                 .Subscribe(
-                    frc::Pose2d{},
+                    wpi::math::Pose2d{},
                     {.periodic = std::chrono::duration<double>(period).count(),
                      .keepDuplicates = true})) {}
 
@@ -27,7 +26,7 @@ auto RobotPoseReceiverNode::CreateCallback()
       // A cached sample is unavailable after its topic is unpublished.
       context->SetMessage(
           channel, std::make_shared<RobotPoseMessage>(
-                       pose.value, pose.time, pose.serverTime,
+                       pose.value, pose.time / 1000, pose.serverTime / 1000,
                        pose.time != 0 && pose_.GetTopic().Exists()));
     }
     for (const auto& callback : callbacks_)
