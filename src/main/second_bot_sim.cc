@@ -1,3 +1,4 @@
+#include <chrono>
 #include <filesystem>
 
 #include "absl/flags/flag.h"
@@ -10,7 +11,6 @@
 #include "camera/uvc_camera_config.h"
 #include "camera/uvc_disk_camera_node.h"
 #include "control_loop/control_loop.h"
-#include "control_loop/rio_clock.h"
 #include "control_loop/thread_pool.h"
 #include "localization/unambiguous_solver_node.h"
 #include "localization/variance_calculator_node.h"
@@ -32,6 +32,7 @@ namespace {
 
 void AddCameraPipeline(const std::string& config_path,
                        const std::string& log_path, double replay_offset,
+                       std::chrono::steady_clock::time_point playback_start,
                        int stream_port, control_loop::ControlLoop& control_loop,
                        control_loop::ThreadPool& thread_pool,
                        localization::UnambiguousSolverNode& solver_node) {
@@ -42,7 +43,7 @@ void AddCameraPipeline(const std::string& config_path,
       "hardware_apriltag_detections:" + config.name;
 
   auto uvc_camera_node = std::make_shared<camera::UVCDiskCameraNode>(
-      log_path, jpeg_channel, replay_offset);
+      log_path, jpeg_channel, replay_offset, playback_start);
   control_loop.RegisterDependencyNode(uvc_camera_node);
 
   auto jpeg_buffer_streamer_node =
@@ -75,7 +76,6 @@ auto main(int argc, char** argv) -> int {
   absl::InitializeLog();
   absl::SetStderrThreshold(absl::LogSeverityAtLeast::kInfo);
   stop::RegisterHandler();
-  control_loop::RioClock::EnableSimulation();
   control_loop::StartNetworktablesAsHost();
 
   control_loop::ControlLoop control_loop(100ms);
@@ -96,15 +96,16 @@ auto main(int argc, char** argv) -> int {
   const double replay_offset = camera::GetEarliestTimestamp(camera_log_paths);
 
   LOG(INFO) << replay_offset;
+  const auto playback_start = std::chrono::steady_clock::now();
   AddCameraPipeline("/root/constants/second_bot/front_camera.json",
-                    camera_log_paths[0], replay_offset, 5801, control_loop,
-                    thread_pool, *solver_node);
+                    camera_log_paths[0], replay_offset, playback_start, 5801,
+                    control_loop, thread_pool, *solver_node);
   AddCameraPipeline("/root/constants/second_bot/left_camera.json",
-                    camera_log_paths[1], replay_offset, 5802, control_loop,
-                    thread_pool, *solver_node);
+                    camera_log_paths[1], replay_offset, playback_start, 5802,
+                    control_loop, thread_pool, *solver_node);
   AddCameraPipeline("/root/constants/second_bot/right_camera.json",
-                    camera_log_paths[2], replay_offset, 5803, control_loop,
-                    thread_pool, *solver_node);
+                    camera_log_paths[2], replay_offset, playback_start, 5803,
+                    control_loop, thread_pool, *solver_node);
 
   auto variance_calculator_node =
       std::make_shared<localization::VarianceCalculatorNode>(

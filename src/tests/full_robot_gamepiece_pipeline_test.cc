@@ -37,7 +37,6 @@
 #include "camera/uvc_disk_camera_node.h"
 #include "control_loop/context_handoff_node.h"
 #include "control_loop/control_loop.h"
-#include "control_loop/rio_clock.h"
 #include "control_loop/thread_pool.h"
 #include "gamepiece/yolo_node.h"
 #include "localization/unambiguous_solver_node.h"
@@ -259,9 +258,9 @@ auto RunReplay() -> int {
   size_t nonmonotonic_frames = 0;
   std::uint64_t last_localization_context = 0;
 
-  control_loop::RioClock::EnableSimulation();
+  const auto playback_start = std::chrono::steady_clock::now();
   auto camera = std::make_shared<camera::UVCDiskCameraNode>(
-      image_folder.string(), kJpegChannel, replay_offset);
+      image_folder.string(), kJpegChannel, replay_offset, playback_start);
   camera->RegisterCallback([&](const control_loop::Context& context) -> void {
     const auto* jpeg = context->GetMessage<camera::JpegBuffer>(kJpegChannel);
     if (jpeg != nullptr && jpeg->ptr != nullptr) {
@@ -373,7 +372,7 @@ auto RunReplay() -> int {
       const std::string decoded_channel = "localization/" + name + "/decoded";
       const std::string detection_channel = "localization/" + name + "/tags";
       auto replay_camera = std::make_shared<camera::UVCDiskCameraNode>(
-          folder.string(), jpeg_channel, replay_offset);
+          folder.string(), jpeg_channel, replay_offset, playback_start);
       auto replay_decoder = std::make_shared<camera::NvjpegDecodeNode>(
           jpeg_channel, decoded_channel, NVJPEG_OUTPUT_Y, thread_pool);
       auto replay_detector = std::make_shared<apriltag::NvidiaApriltagDetectorNode>(

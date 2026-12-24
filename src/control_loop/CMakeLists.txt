@@ -69,11 +69,7 @@ target_sources(cos.rio_clock
     FILES
       rio_clock.h
 )
-target_link_libraries(cos.rio_clock PRIVATE
-  wpiutil
-  ntcore
-  absl::log
-)
+target_link_libraries(cos.rio_clock PRIVATE ntcore)
 
 add_library(cos.connect_to_rio)
 add_library(cos::connect_to_rio ALIAS cos.connect_to_rio)

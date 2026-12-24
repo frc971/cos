@@ -8,11 +8,23 @@ the roboRIO.
 
 Use CMake 3.23 or newer, Ninja, and a Jetson Orin build environment with
 C++23 and CUDA C++23 support. CMake needs to find the CUDA Toolkit, JPEG,
-OpenCV, WPILib, Eigen3, NVIDIA VPI, and libuvc. When building against a Jetson
-sysroot, pass your toolchain file to the configure command with
+OpenCV, WPILib (including fields and AprilTag), Eigen3, NVIDIA VPI, and libuvc.
+When building against a Jetson sysroot without a preset, pass the toolchain
+file to the configure command with
 `-DCMAKE_TOOLCHAIN_FILE=/path/to/toolchain.cmake`.
 
-Run from the repository root.
+In the WPILib 2027 builder, run these commands from the repository root.
+The preset uses the toolchain in `/workspace/toolchain` and the cached GoogleTest
+and IXWebSocket sources in `/workspace/deps/gtest` and `/workspace/deps/ix`.
+The container launcher initializes submodules.
+
+```sh
+cmake --preset wpilib-2027
+cmake --build build
+```
+
+For a native Jetson build with all dependencies installed, run the following
+from the repository root.
 
 ```sh
 git submodule update --init --recursive
@@ -207,7 +219,7 @@ degrees. The loader converts the rotations to radians.
 | --- | --- |
 | [`UnambiguousSolverNode`](src/localization/unambiguous_solver_node.cc) | Waits for an entry from each camera’s solver, then works with the available candidates. It rejects physically impossible poses, chooses candidates based on agreement across cameras and with the previous estimate, and combines them with inverse-variance weights. It publishes `pose` using the mean of the available camera frame timestamps. |
 | [`VarianceCalculatorNode`](src/localization/variance_calculator_node.cc) | Uses the tag count and mean tag distance to compute the variance for the fused pose and publishes `pose_with_variance`. |
-| [`PositionEstimateRioStreamerNode`](src/streamer/position_estimate_rio_streamer_node.cc) | Sends `/COS/Pose2d`, `/COS/Pose3d`, and `/COS/PositionEstimate` over NetworkTables. The last topic contains X and Y in meters, yaw in radians, variance, and the mean available camera timestamp in roboRIO seconds. |
+| [`PositionEstimateRioStreamerNode`](src/streamer/position_estimate_rio_streamer_node.cc) | Sends `/COS/PositionEstimate` over NetworkTables with X and Y in meters, yaw in radians, variance, and the mean of the finite JPEG capture timestamps in synchronized robot-clock seconds. |
 | [`SimulationPositionSenderNode`](src/simulation/simulation_position_sender_node.cc) | Sends the pose as JSON with position, quaternion, and timestamp to local viewer clients at `ws://127.0.0.1:5805/robot`. |
 
 ### Logging and runtime options
@@ -227,6 +239,18 @@ The checked-in [Second Bot service](systemd/second-bot.service) runs
 `/root/main/second_bot_main --nopva_detection --max_context=2`.
 On shutdown, the executable stops the control loop first, then drains and joins
 the worker pool.
+
+### Localization replay
+
+Replay a recording with `unambiguous_solver_node_test --log_path=PATH`.
+Add `--nt_server=ROBOT_HOST` to publish localization estimates with variance
+to a robot simulation. Use `--nt_port` if its NetworkTables server listens
+on a port other than 5810. Replay waits for the server clock to synchronize.
+
+Replay preserves the intervals between frames. Standalone replay uses the
+capture times from the JPEG filenames. With `--nt_server`, the first recorded
+timestamp maps to the server time at playback start, so the published
+`/COS/PositionEstimate` timestamp depends on when replay starts.
 
 ## Pathing
 

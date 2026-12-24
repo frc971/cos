@@ -13,7 +13,7 @@
 #include <vector>
 
 #include <gtest/gtest.h>
-#include <networktables/GenericEntry.h>
+#include <wpi/nt/GenericEntry.hpp>
 #include <unistd.h>
 
 #include "control_loop/context.h"
@@ -42,7 +42,7 @@ struct Sample {
   double a = 0;
   bool b = false;
   std::vector<double> c;
-  frc::Pose3d pose;
+  wpi::math::Pose3d pose;
   Nested d;
   std::vector<int> ids;
   LOG_FIELDS(Sample, a, b, c, pose, d, ids)
@@ -51,7 +51,7 @@ struct Sample {
 struct ArraySample {
   std::vector<Nested> ignored;
   std::optional<int> absent;
-  std::vector<frc::Pose3d> poses;
+  std::vector<wpi::math::Pose3d> poses;
   LOG_FIELDS(ArraySample, ignored, absent, poses)
 };
 
@@ -65,11 +65,11 @@ struct NativeFields {
   std::vector<unsigned> integers{3, 7};
   std::array<float, 2> reals{1.5f, 2.5f};
   std::vector<bool> booleans{true, false};
-  frc::Pose2d pose2d{units::meter_t{1}, units::meter_t{2}, frc::Rotation2d{}};
-  frc::Pose3d pose3d{units::meter_t{1}, units::meter_t{2}, units::meter_t{3},
-                    frc::Rotation3d{}};
-  std::vector<frc::Pose2d> poses2d{pose2d};
-  std::vector<frc::Pose3d> poses3d{pose3d};
+  wpi::math::Pose2d pose2d{wpi::units::meter_t{1}, wpi::units::meter_t{2}, wpi::math::Rotation2d{}};
+  wpi::math::Pose3d pose3d{wpi::units::meter_t{1}, wpi::units::meter_t{2}, wpi::units::meter_t{3},
+                    wpi::math::Rotation3d{}};
+  std::vector<wpi::math::Pose2d> poses2d{pose2d};
+  std::vector<wpi::math::Pose3d> poses3d{pose3d};
   std::chrono::milliseconds duration{25};
   OptionalEnum enumeration = OptionalEnum::populated;
   long double extended = 3.5;
@@ -86,8 +86,8 @@ struct CompositeFields {
 };
 
 struct LocalNetworkTables {
-  nt::NetworkTableInstance instance = nt::NetworkTableInstance::Create();
-  ~LocalNetworkTables() { nt::NetworkTableInstance::Destroy(instance); }
+  wpi::nt::NetworkTableInstance instance = wpi::nt::NetworkTableInstance::Create();
+  ~LocalNetworkTables() { wpi::nt::NetworkTableInstance::Destroy(instance); }
 };
 
 TEST(LogFieldsTest, NetworkTablesMatchesEveryWPILogSampleAndTimestamp) {
@@ -102,7 +102,7 @@ TEST(LogFieldsTest, NetworkTablesMatchesEveryWPILogSampleAndTimestamp) {
       control_loop::MessageDescriptor::Publication<double>("primitive")};
   {
     logging::WPILogWriter writer(path.string(), publications, network.instance);
-    std::unordered_map<std::string, nt::GenericSubscriber> subscribers;
+    std::unordered_map<std::string, wpi::nt::GenericSubscriber> subscribers;
     for (auto topic : network.instance.GetTopics()) {
       const auto name = topic.GetName();
       EXPECT_TRUE(name.starts_with("/COS/") || name.starts_with("/.schema/")) << name;
@@ -145,7 +145,7 @@ TEST(LogFieldsTest, NetworkTablesMatchesEveryWPILogSampleAndTimestamp) {
     EXPECT_THROW(writer.Log(empty), std::runtime_error);
     writer.Flush();
 
-    std::unordered_map<std::string, std::vector<nt::Value>> samples;
+    std::unordered_map<std::string, std::vector<wpi::nt::Value>> samples;
     for (auto& [name, subscriber] : subscribers) {
       samples.emplace(name, subscriber.ReadQueue());
       ASSERT_EQ(samples.at(name).size(), 3) << name;
@@ -160,7 +160,8 @@ TEST(LogFieldsTest, NetworkTablesMatchesEveryWPILogSampleAndTimestamp) {
       const auto index = counts[name]++;
       ASSERT_LT(index, samples.at(name).size()) << name;
       const auto& value = samples.at(name)[index];
-      EXPECT_EQ(record.GetTimestamp(), value.time()) << name;
+      // WPILog stores timestamps at microsecond precision.
+      EXPECT_EQ(record.GetTimestamp(), value.time() / 1000 * 1000) << name;
       const auto compare_scalar = [&]<typename T>(T expected, auto read) -> void {
         T actual{};
         ASSERT_TRUE((record.*read)(&actual)) << name;
@@ -261,9 +262,9 @@ TEST(LogFieldsTest, WritesNativeArraysAndOptionalPrimitivesAndPose3d) {
 
   const auto check_optional = [&]<typename T>() -> void {
     T populated{};
-    if constexpr (std::is_same_v<T, frc::Pose3d>) {
-      populated = frc::Pose3d{units::meter_t{1}, units::meter_t{2},
-                              units::meter_t{3}, frc::Rotation3d{}};
+    if constexpr (std::is_same_v<T, wpi::math::Pose3d>) {
+      populated = wpi::math::Pose3d{wpi::units::meter_t{1}, wpi::units::meter_t{2},
+                              wpi::units::meter_t{3}, wpi::math::Rotation3d{}};
     } else if constexpr (std::is_same_v<T, std::string>)
       populated = "present";
     else
@@ -298,9 +299,9 @@ TEST(LogFieldsTest, WritesNativeArraysAndOptionalPrimitivesAndPose3d) {
         EXPECT_EQ(present, flags++ == 1);
       } else if (name == "sample/value") {
         const T expected = values++ == 1 ? populated : T{};
-        if constexpr (std::is_same_v<T, frc::Pose3d>) {
+        if constexpr (std::is_same_v<T, wpi::math::Pose3d>) {
           ASSERT_EQ(record.GetRaw().size(), 7 * sizeof(double));
-          EXPECT_EQ(wpi::UnpackStruct<frc::Pose3d>(record.GetRaw()), expected);
+          EXPECT_EQ(wpi::util::UnpackStruct<wpi::math::Pose3d>(record.GetRaw()), expected);
         } else if constexpr (std::is_same_v<T, std::string>) {
           std::string_view value;
           ASSERT_TRUE(record.GetString(&value));
@@ -336,15 +337,15 @@ TEST(LogFieldsTest, WritesNativeArraysAndOptionalPrimitivesAndPose3d) {
                  int, unsigned int, long, unsigned long, long long,
                  unsigned long long, wchar_t, char8_t, char16_t, char32_t,
                  float, double, long double, OptionalEnum, std::string,
-                 frc::Pose3d>{});
+                 wpi::math::Pose3d>{});
 
   const std::vector nested_publications{
       control_loop::MessageDescriptor::Publication<
           localization::AmbiguousEstimate>("estimate"),
       control_loop::MessageDescriptor::Publication<
           localization::AmbiguousEstimateMessage>("batch")};
-  const frc::Pose3d populated_pose{units::meter_t{1}, units::meter_t{2},
-                                   units::meter_t{3}, frc::Rotation3d{}};
+  const wpi::math::Pose3d populated_pose{wpi::units::meter_t{1}, wpi::units::meter_t{2},
+                                   wpi::units::meter_t{3}, wpi::math::Rotation3d{}};
   {
     logging::WPILogWriter writer(path.string(), nested_publications);
     for (bool present : {false, true, false}) {
@@ -388,8 +389,8 @@ TEST(LogFieldsTest, WritesNativeArraysAndOptionalPrimitivesAndPose3d) {
       EXPECT_EQ(value, present);
     } else if (field_name == "estimate/pos2/pose") {
       ASSERT_EQ(record.GetRaw().size(), 7 * sizeof(double));
-      EXPECT_EQ(wpi::UnpackStruct<frc::Pose3d>(record.GetRaw()),
-                present ? populated_pose : frc::Pose3d{});
+      EXPECT_EQ(wpi::util::UnpackStruct<wpi::math::Pose3d>(record.GetRaw()),
+                present ? populated_pose : wpi::math::Pose3d{});
     } else if (field_name == "estimate/pos2/variance" ||
                field_name == "estimate/pos2/distance" ||
                field_name == "estimate/pos1/variance") {

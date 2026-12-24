@@ -24,7 +24,6 @@ target_link_libraries(full_robot_gamepiece_pipeline_test PRIVATE
   gamepiece
   cos::uvc_disk_camera_node
   cos::get_earliest_timestamp
-  cos::rio_clock
   cos::stop
   cos::nvidia_apriltag_detector_node
   cos::unambiguous_solver_node
@@ -158,6 +157,7 @@ target_link_libraries(unambiguous_solver_node_test PRIVATE
   cos::nvjpeg_fd_decode_node
   cos::nvidia_apriltag_detector_node
   cos::control_loop
+  cos::rio_clock
   cos::thread_pool
   wpilibc
   ntcore
@@ -167,7 +167,9 @@ target_link_libraries(unambiguous_solver_node_test PRIVATE
   cos::camera_config
   absl::flags_parse
   cos::unambiguous_solver_node
+  cos::variance_calculator_node
   cos::simulation_position_sender_node
+  cos::position_estimate_rio_streamer_node
 )
 
 add_executable(l2_deskew_test l2_deskew_test.cc)

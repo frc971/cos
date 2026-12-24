@@ -8,6 +8,7 @@ target_link_libraries(cos.logging_types INTERFACE
   wpiutil
   wpimath
   ntcore
+  datalog
 )
 
 add_subdirectory(utils)

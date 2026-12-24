@@ -21,7 +21,7 @@ auto DistortedPinholePointOffset(const cv::Point2f& point,
                                  const float world_relative_vertical,
                                  const cv::Matx44d& camera_extrinsics_cv,
                                  const cv::Matx33d& camera_intrinsics)
-    -> std::optional<frc::Translation2d> {
+    -> std::optional<wpi::math::Translation2d> {
   cv::Point2d normalized_point{
       (point.x - camera_extrinsics_cv(0, 2)) / camera_intrinsics(0, 0),
       (point.y - camera_extrinsics_cv(1, 2)) / camera_intrinsics(1, 1)};
@@ -32,7 +32,7 @@ auto DistortedPinholePointOffset(const cv::Point2f& point,
 auto UndistortedPinholePointOffset(const cv::Point2f& point,
                                  const float world_relative_vertical,
                                  const cv::Matx44d& camera_extrinsics_cv)
-    -> std::optional<frc::Translation2d> {
+    -> std::optional<wpi::math::Translation2d> {
   const cv::Vec4d camera_ray =
       camera_extrinsics_cv * cv::Vec4d{point.x, point.y, 1.0, 0.0};
 
@@ -44,9 +44,9 @@ auto UndistortedPinholePointOffset(const cv::Point2f& point,
       (world_relative_vertical - camera_extrinsics_cv(1, 3)) / ray_y;
   const cv::Vec4d floor_relative_offset =
       scale * camera_ray;  // relative to the y=0 point below the camera
-  return std::make_optional<frc::Translation2d>(
-      frc::Translation2d{units::meter_t{floor_relative_offset[2]},
-                         units::meter_t{-floor_relative_offset[0]}});
+  return std::make_optional<wpi::math::Translation2d>(
+      wpi::math::Translation2d{wpi::units::meter_t{floor_relative_offset[2]},
+                         wpi::units::meter_t{-floor_relative_offset[0]}});
 }
 
 }  // namespace utils
