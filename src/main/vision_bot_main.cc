@@ -28,6 +28,8 @@ ABSL_FLAG(uint, max_context, 1,                                   // NOLINT
           "Maximum number of concurrent control-loop contexts");  // NOLINT
 ABSL_FLAG(bool, latency_log, false,                               // NOLINT
           "Log control-loop latency and loops per second");       // NOLINT
+ABSL_FLAG(bool, reject_far_tags, true,                             // NOLINT
+          "Reject AprilTags that are too small or too far away");  // NOLINT
 ABSL_FLAG(  // NOLINT
     bool, log_images, false,                                      // NOLINT
     "Log timestamped JPEG frames to the run's log directory in "  // NOLINT
@@ -102,13 +104,11 @@ auto main(int argc, char** argv) -> int {
   control_loop::ThreadPool thread_pool;
 
   const std::vector<std::string> paths{"/root/constants/vision-bot/front.json",
-                                       "/root/constants/vision-bot/left.json",
-                                       "/root/constants/vision-bot/back.json",
-                                       "/root/constants/vision-bot/right.json"};
+                                       "/root/constants/vision-bot/back.json"};
 
   auto solver_node =
       std::make_shared<localization::UnambiguousSolverNode>("pose");
-  solver_node->SetRejectFarTags(true);
+  solver_node->SetRejectFarTags(absl::GetFlag(FLAGS_reject_far_tags));
   control_loop.RegisterNode(solver_node);
 
   auto rio_sender_node =
